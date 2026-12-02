@@ -18,7 +18,7 @@ export function cloudConfig(g: { STUDIO_CONFIG?: Partial<CloudConfig> } = global
 
 export class CloudError extends Error {
   constructor(
-    readonly code: "credentials" | "exists" | "weak" | "network" | "unconfirmed" | "rate" | "denied" | "other",
+    readonly code: "credentials" | "exists" | "weak" | "network" | "unconfirmed" | "rate" | "denied" | "inactive" | "other",
     message: string,
   ) {
     super(message);
@@ -233,6 +233,10 @@ export class SupabaseBackend implements Backend {
       throw new CloudError("network", "Non riesco a collegarmi. Le modifiche non sono state salvate.");
     }
     if (!res.ok) {
+      // Scadenza o sospensione: il database rifiuta le scritture, ma letture ed esportazione restano aperte.
+      const err: any = await res.json().catch(() => null);
+      if (/row-level security/i.test(String(err?.message ?? "")))
+        throw new CloudError("inactive", "Il tuo accesso è scaduto o sospeso: puoi leggere e scaricare i dati, ma non modificarli. Scrivimi per rinnovarlo.");
       if (res.status === 401 || res.status === 403) throw new CloudError("denied", "La sessione è scaduta: accedi di nuovo.");
       throw new CloudError("other", "Il salvataggio non è riuscito. Riprova.");
     }

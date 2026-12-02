@@ -4,6 +4,8 @@ import { showAccount, showNewPassword } from "./account-view.js";
 import { renderAdmin } from "./amministrazione.js";
 import { Auth, cloudConfig, SupabaseBackend } from "./cloud.js";
 import { renderAgenda } from "./agenda.js";
+import { accessBanner, renderMembers, showAccessError, showJoin } from "./membership-view.js";
+import { forgetInvite, MembershipApi, readInviteFromHash, readOnlyStatus, recalledInvite, rememberInvite, type Mine } from "./membership.js";
 import { h, icon, toast } from "./dom.js";
 import { renderSettings } from "./impostazioni.js";
 import { needsAcceptance } from "./legal.js";
@@ -22,7 +24,7 @@ const root = document.getElementById("app");
 if (!root) throw new Error("manca #app");
 const app: HTMLElement = root;
 
-const NAV: { key: ViewKey; label: string }[] = [
+const BASE_NAV: { key: ViewKey; label: string }[] = [
   { key: "riepilogo", label: "Riepilogo" },
   { key: "agenda", label: "Agenda" },
   { key: "persone", label: "Persone" },
@@ -38,6 +40,15 @@ const auth = cfg ? new Auth(cfg) : null;
 let backend: Backend = new LocalBackend();
 let portalServer: PortalServer = new LocalPortalServer(new LocalKV());
 let sharing: Sharing | null = null;
+let members: MembershipApi | null = null;
+let access: Mine | null = null;
+
+// Il link d'invito porta il codice dopo il #: lo conservo e tolgo l'indirizzo "sporco".
+const invitedWith = readInviteFromHash(location.hash);
+if (invitedWith) {
+  rememberInvite(invitedWith);
+  history.replaceState(null, "", location.pathname + location.search);
+}
 
 function accountFooter(): Node {
   return h(
@@ -94,12 +105,43 @@ function start() {
   resetRoute();
   if (auth && cfg) {
     if (!auth.signedIn) {
-      showAccount(app, auth, () => start());
+      showAccount(app, auth, () => start(), recalledInvite() ? "new" : "in", undefined, !!recalledInvite());
       return;
     }
     backend = new SupabaseBackend(auth);
     portalServer = new RemotePortalServer({ url: cfg.url, publicKey: cfg.publishableKey, accessToken: () => auth.accessToken() });
+    members = new MembershipApi(auth);
+    void checkAccess(members);
+    return;
   }
+  openLock();
+}
+
+/** Prima di aprire l'archivio: serve un'iscrizione. Senza, si chiede l'invito (o si usa quello arrivato dal link). */
+async function checkAccess(api: MembershipApi) {
+  try {
+    let mine = await api.mine();
+    let message: string | undefined;
+    const stored = mine.status === "none" ? recalledInvite() : null;
+    if (stored) {
+      const r = await api.redeem(stored);
+      if (r.ok || r.reason === "already") {
+        forgetInvite();
+        mine = await api.mine();
+      } else message = "L'invito del link non è valido per questo account. Controlla di aver usato l'email a cui è arrivato, oppure incolla un altro codice.";
+    }
+    if (mine.status === "none") {
+      showJoin(app, api, { code: stored, ...(message ? { message } : {}), below: accountFooter, onDone: () => start() });
+      return;
+    }
+    access = mine;
+    openLock();
+  } catch (e) {
+    showAccessError(app, e instanceof Error ? e.message : "Non riesco a controllare l'accesso.", () => start(), accountFooter);
+  }
+}
+
+function openLock() {
   showLock(
     app,
     backend,
@@ -115,9 +157,14 @@ async function openShell(studio: Studio) {
   const accepted = await studio.acceptance();
   const share = new Sharing(studio, portalServer, new URL(".", location.href).href);
   share.onError = () => toast("Non sono riuscito ad aggiornare il portale. Riproverò alla prossima modifica.");
-  share.start();
-  void share.sync().catch(() => {});
+  // Con l'accesso scaduto o sospeso non si pubblica nulla: le persone continuano a vedere l'ultimo pacchetto.
+  const readOnly = !!access && readOnlyStatus(access.status);
+  if (!readOnly) {
+    share.start();
+    void share.sync().catch(() => {});
+  }
   sharing = share;
+  const NAV = access?.operator ? [...BASE_NAV.slice(0, -1), { key: "iscritti" as ViewKey, label: "Iscritti" }, ...BASE_NAV.slice(-1)] : BASE_NAV;
 
   const view = h("div", { class: "view", id: "view" });
   let query = "";
@@ -206,14 +253,19 @@ async function openShell(studio: Studio) {
       case "amministrazione":
         view.replaceChildren(renderAdmin(studio));
         break;
+      case "iscritti":
+        view.replaceChildren(members && access?.operator ? renderMembers(members) : renderSummary(studio));
+        break;
       case "impostazioni":
         view.replaceChildren(
-          renderSettings(studio, share, { onErased: () => start() }, accepted ? { at: accepted.at, terms: accepted.termsVersion } : null),
+          renderSettings(studio, share, { onErased: () => start() }, accepted ? { at: accepted.at, terms: accepted.termsVersion } : null, access),
         );
         break;
       default:
         view.replaceChildren(renderSummary(studio));
     }
+    const note = access ? accessBanner(access) : null;
+    if (note) view.prepend(note);
     window.scrollTo(0, scroll);
   };
   studio.subscribe(render);

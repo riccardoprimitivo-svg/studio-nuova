@@ -13,7 +13,7 @@ function frame(...children: Node[]): HTMLElement {
   );
 }
 
-export function showAccount(root: HTMLElement, auth: Auth, onIn: () => void, mode: "in" | "new" = "in", notice?: string): void {
+export function showAccount(root: HTMLElement, auth: Auth, onIn: () => void, mode: "in" | "new" = "in", notice?: string, invited = false): void {
   const creating = mode === "new";
   const email = h("input", { type: "email", id: "email", autocomplete: "email", required: true, inputmode: "email" });
   const pass = h("input", { type: "password", id: "account-pass", autocomplete: creating ? "new-password" : "current-password", required: true, minlength: creating ? 10 : 1 });
@@ -58,7 +58,7 @@ export function showAccount(root: HTMLElement, auth: Auth, onIn: () => void, mod
       "p",
       { class: "lead" },
       creating
-        ? "L'email e la password aprono il tuo account. Subito dopo sceglierai una passphrase diversa, che cifra i dati: la password da sola non basta a leggerli."
+        ? `${invited ? "Hai un invito: crea l'account con l'email a cui l'hai ricevuto. " : ""}L'email e la password aprono il tuo account. Subito dopo sceglierai una passphrase diversa, che cifra i dati: la password da sola non basta a leggerli.`
         : "Con l'email e la password dell'account. La passphrase dei dati la chiedo dopo.",
     ),
     h("label", { class: "field" }, h("span", { class: "field-label" }, "Email"), email),
@@ -75,7 +75,7 @@ export function showAccount(root: HTMLElement, auth: Auth, onIn: () => void, mod
           href: "#",
           onclick: (e: Event) => {
             e.preventDefault();
-            showAccount(root, auth, onIn, creating ? "in" : "new");
+            showAccount(root, auth, onIn, creating ? "in" : "new", undefined, invited);
           },
         },
         creating ? "Ho già un account" : "Non ho ancora un account",

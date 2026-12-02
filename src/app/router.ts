@@ -3,7 +3,7 @@
 
 import { h, type Child } from "./dom.js";
 
-export type ViewKey = "riepilogo" | "agenda" | "persone" | "percorsi" | "strutture" | "amministrazione" | "impostazioni";
+export type ViewKey = "riepilogo" | "agenda" | "persone" | "percorsi" | "strutture" | "amministrazione" | "iscritti" | "impostazioni";
 export type Route = { view: ViewKey } | { view: "persona"; id: string };
 type Listener = (r: Route) => void;
 

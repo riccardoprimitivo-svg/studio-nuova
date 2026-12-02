@@ -95,6 +95,10 @@ Deno.serve(async (req) => {
         const ct = String(b.ct ?? "");
         const rev = Number(b.rev);
         if (!EMAIL.test(email.trim()) || iv.length < 8 || iv.length > 64 || ct.length > 1_500_000 || !Number.isInteger(rev) || rev < 1) return fail("invalid", "Dati non validi.", 400);
+        // La funzione scrive con accesso diretto al database, quindi la regola "si scrive solo con
+        // un'iscrizione valida" va controllata qui: le persone già invitate continuano a vedere l'ultimo pacchetto.
+        const [{ ok }] = await sql`select exists (select 1 from public.memberships m where m.user_id = ${uid} and private.membership_status(m) in ('active', 'grace')) as ok`;
+        if (!ok) return fail("inactive", "Il tuo accesso è scaduto o sospeso: il portale resta com'è finché non lo rinnovi.", 403);
         const emailHash = await hashEmail(email);
         const res = await sql.begin(async (tx) => {
           const [prev] = await tx`select professional_id, rev, revoked_at from public.portal_shares where id = ${shareId} for update`;

@@ -3,6 +3,8 @@
 import { copyText, downloadText, field, h, openSheet, toast } from "./dom.js";
 import { documents, placeholdersLeft } from "./legal.js";
 import { openDocument } from "./legal-view.js";
+import { accessCard } from "./membership-view.js";
+import type { Mine } from "./membership.js";
 import type { Sharing } from "./sharing.js";
 import type { Studio } from "./store.js";
 import { pageHead } from "./ui.js";
@@ -13,7 +15,7 @@ export interface SettingsHooks {
   onErased: () => void;
 }
 
-export function renderSettings(studio: Studio, sharing: Sharing, hooks: SettingsHooks, accepted: { at: string; terms: string } | null): HTMLElement {
+export function renderSettings(studio: Studio, sharing: Sharing, hooks: SettingsHooks, accepted: { at: string; terms: string } | null, access: Mine | null = null): HTMLElement {
   const prof = profileValue(studio);
 
   const profile = h(
@@ -75,7 +77,7 @@ export function renderSettings(studio: Studio, sharing: Sharing, hooks: Settings
     h("div", null, h("button", { class: "btn btn-danger-quiet", onclick: () => openEraseForm(studio, sharing, hooks) }, "Elimina il mio archivio")),
   );
 
-  return h("section", { class: "page" }, pageHead("Impostazioni", ""), todo, h("div", { class: "cards" }, profile, security, data, legal), danger);
+  return h("section", { class: "page" }, pageHead("Impostazioni", ""), todo, h("div", { class: "cards" }, access ? accessCard(access) : null, profile, security, data, legal), danger);
 }
 
 function openProfileForm(studio: Studio): void {

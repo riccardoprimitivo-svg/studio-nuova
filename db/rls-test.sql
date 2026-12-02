@@ -5,6 +5,7 @@
 
 insert into auth.users (id) values (:'A'), (:'B');
 insert into public.professionals (id) values (:'A'), (:'B');
+insert into public.memberships (user_id, plan) values (:'A', 'founder'), (:'B', 'founder');
 
 create function pg_temp.expect(label text, ok boolean) returns void language plpgsql as $$
 begin

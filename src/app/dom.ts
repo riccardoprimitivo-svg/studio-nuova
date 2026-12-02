@@ -36,6 +36,7 @@ const ICONS: Record<string, string> = {
   percorsi: '<path d="M6 19V8a3 3 0 0 1 3-3h6a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h9"/><circle cx="6" cy="19" r="1.200"/><circle cx="18" cy="17" r="1.200"/>',
   strutture: '<path d="M5 19V6.500L12 4l7 2.500V19"/><path d="M3.500 19h17M9 10h1.500M13.500 10H15M9 14h1.500M13.500 14H15"/>',
   amministrazione: '<path d="M16.500 8.500A5 5 0 1 0 16.500 15.500"/><path d="M5 10.500h8M5 13.500h8"/>',
+  iscritti: '<rect x="4.500" y="4.500" width="15" height="15" rx="2.500"/><path d="M8 9.500h8M8 12.500h8M8 15.500h5"/>',
   altro: '<circle cx="6" cy="12" r="1.200"/><circle cx="12" cy="12" r="1.200"/><circle cx="18" cy="12" r="1.200"/>',
   piu: '<path d="M12 5v14M5 12h14"/>',
   cerca: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.200-4.200"/>',
