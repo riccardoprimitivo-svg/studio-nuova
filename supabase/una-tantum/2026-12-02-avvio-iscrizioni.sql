@@ -1,4 +1,4 @@
--- Da eseguire UNA volta, subito dopo la migrazione 20261202100000_iscrizioni_e_piani.sql.
+-- Da eseguire UNA volta, subito dopo la migrazione 20261202111008_iscrizioni_e_piani.sql.
 -- Non è una migrazione perché dipende dai dati del progetto online.
 --
 -- 1. Chi ha già un account confermato (oggi solo info@opificiovocale.it) diventa "fondatore",
