@@ -140,6 +140,7 @@ export async function saveStructure(studio: Studio, input: StructureInput, id?: 
 
 /** Le persone seguite dentro la struttura restano, ma tornano a compenso individuale. */
 export async function deleteStructure(studio: Studio, id: string): Promise<void> {
+  await studio.refresh(true); // anche ciò che è stato aggiunto da un altro dispositivo
   for (const p of studio.list<Person>("person")) {
     if (p.value.structureId === id) await studio.save<Person>("person", { ...p.value, structureId: null }, p.id);
   }
@@ -180,6 +181,7 @@ export async function saveProfile(studio: Studio, input: Omit<ProfileSetting, "t
     shareEmail: !!input.shareEmail && !!trim(input.email),
     sharePhone: !!input.sharePhone && !!trim(input.phone),
   };
+  if (!getProfile(studio)) await studio.refresh(true); // il profilo è uno solo, anche con due dispositivi
   await studio.save<Setting>("setting", value, getProfile(studio)?.id);
 }
 

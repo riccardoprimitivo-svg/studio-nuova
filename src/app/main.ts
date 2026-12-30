@@ -42,6 +42,7 @@ let portalServer: PortalServer = new LocalPortalServer(new LocalKV());
 let sharing: Sharing | null = null;
 let members: MembershipApi | null = null;
 let access: Mine | null = null;
+let stopRefresh: (() => void) | null = null;
 
 // Il link d'invito porta il codice dopo il #: lo conservo e tolgo l'indirizzo "sporco".
 const invitedWith = readInviteFromHash(location.hash);
@@ -102,6 +103,8 @@ async function begin() {
 function start() {
   sharing?.halt();
   sharing = null;
+  stopRefresh?.();
+  stopRefresh = null;
   resetRoute();
   if (auth && cfg) {
     if (!auth.signedIn) {
@@ -268,9 +271,34 @@ async function openShell(studio: Studio) {
     if (note) view.prepend(note);
     window.scrollTo(0, scroll);
   };
+  stopRefresh = keepFresh(studio);
   studio.subscribe(render);
   onRoute(render);
   render();
+}
+
+/** Con più dispositivi: riprende le modifiche altrui quando si torna sull'app, ogni minuto e alla chiusura di un modulo. */
+function keepFresh(studio: Studio): () => void {
+  const typing = () => {
+    const el = document.activeElement;
+    return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+  };
+  studio.canRefresh = () => !document.querySelector("dialog[open]") && !typing();
+  // Senza rete si tace: lo dirà il primo salvataggio.
+  const go = () => {
+    if (document.visibilityState === "visible") void studio.refresh().catch(() => {});
+  };
+  const off = new AbortController();
+  document.addEventListener("visibilitychange", go, { signal: off.signal });
+  // Safari su iPhone può riaprire la pagina dalla memoria senza ricaricarla.
+  window.addEventListener("pageshow", go, { signal: off.signal });
+  window.addEventListener("online", go, { signal: off.signal });
+  document.addEventListener("close", () => setTimeout(go, 0), { signal: off.signal, capture: true });
+  const timer = setInterval(go, 60_000);
+  return () => {
+    off.abort();
+    clearInterval(timer);
+  };
 }
 
 void begin();

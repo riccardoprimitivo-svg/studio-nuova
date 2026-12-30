@@ -41,6 +41,17 @@ function fake() {
     const table = u.pathname.replace("/rest/v1/", "");
     const t = db[table];
     const key = table === "vaults" ? "professional_id" : "id";
+    if (table === "records" && init.method === "POST") {
+      if (t.has(body.id)) return reply(409, { code: "23505" });
+      t.set(body.id, { ...body, rev: 1, updated_at: "2026-11-24T10:00:00Z" });
+      return reply(201, [{ rev: 1 }]);
+    }
+    if (table === "records" && init.method === "PATCH") {
+      const prev = t.get(u.searchParams.get("id").replace("eq.", ""));
+      if (!prev || `eq.${prev.rev}` !== u.searchParams.get("rev")) return reply(200, []);
+      t.set(prev.id, { ...prev, ...body, rev: prev.rev + 1 });
+      return reply(200, [{ rev: prev.rev + 1 }]);
+    }
     if (init.method === "POST") {
       const prev = t.get(body[key]) ?? {};
       t.set(body[key], { ...prev, ...body, updated_at: "2026-11-24T10:00:00Z" });
@@ -55,7 +66,12 @@ function fake() {
       }
       return reply(204, null);
     }
-    const rows = [...t.values()].filter((r) => (r.professional_id ?? r.id) === UID);
+    let rows = [...t.values()].filter((r) => (r.professional_id ?? r.id) === UID);
+    if (table === "records") {
+      const [op, id] = (u.searchParams.get("id") ?? ".").split(".");
+      rows = rows.filter((r) => (op === "eq" ? r.id === id : op === "gt" ? r.id > id : true)).sort((x, y) => (x.id < y.id ? -1 : 1));
+      rows = rows.slice(0, Math.min(1000, Number(u.searchParams.get("limit") ?? 1000))); // come Supabase: mai più di 1000 righe
+    }
     return reply(200, rows);
   };
   return { db, calls, fetchFn };
@@ -162,4 +178,36 @@ test("password dimenticata: la richiesta non rivela nulla; la nuova password va 
   await auth.changePassword("una-password-lunga");
   await auth.changePassword("uguale-alla-vecchia"); // stessa password: non è un errore
   assert.ok(calls.some((c) => c.init.method === "PUT"));
+});
+
+test("archivi oltre le 1000 righe: si leggono tutti", async () => {
+  const { db, fetchFn } = fake();
+  const auth = new Auth(cfg, fetchFn);
+  await auth.signIn("a@b.it", "password-lunga");
+  for (let i = 0; i < 2300; i++) {
+    const id = `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
+    db.records.set(id, { id, professional_id: UID, kind: "meeting", iv: "i", ct: "c", rev: 1 });
+  }
+  const backend = new SupabaseBackend(auth, fetchFn);
+  assert.equal(new Set((await backend.list()).map((r) => r.id)).size, 2300);
+  assert.equal((await backend.versions()).length, 2300);
+});
+
+test("due dispositivi online: la seconda scrittura non cancella la prima, e la passphrase cambiata altrove resta", async () => {
+  const { fetchFn } = fake();
+  const auth = new Auth(cfg, fetchFn);
+  await auth.signIn("a@b.it", "password-lunga");
+  const phoneBackend = new SupabaseBackend(auth, fetchFn);
+  const { studio: phone } = await Studio.create(phoneBackend, "una passphrase lunga", 1000);
+  const p = await phone.save("person", { name: "Marta", goal: "", remember: "" });
+  const computer = await Studio.unlock(new SupabaseBackend(auth, fetchFn), { passphrase: "una passphrase lunga" });
+
+  await phone.save("person", { name: "Marta", goal: "Respiro", remember: "" }, p.id);
+  await computer.save("person", { name: "Marta", goal: "", remember: "Mattina" }, p.id);
+  assert.deepEqual(computer.get(p.id).value, { name: "Marta", goal: "Respiro", remember: "Mattina" });
+
+  await phone.changePassphrase("una passphrase lunga", "una passphrase nuova");
+  await computer.accept({ termsVersion: "t", privacyVersion: "p", dpaVersion: "d", adultOnly: true, healthDataExcluded: true, at: "2026-12-30T10:00:00Z" });
+  await Studio.unlock(new SupabaseBackend(auth, fetchFn), { passphrase: "una passphrase nuova" });
+  await assert.rejects(() => Studio.unlock(new SupabaseBackend(auth, fetchFn), { passphrase: "una passphrase lunga" }));
 });

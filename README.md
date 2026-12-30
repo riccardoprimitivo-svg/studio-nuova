@@ -27,16 +27,22 @@ lavora solo nel browser.
   ma non modificabile; il portale delle persone continua a mostrare l'ultimo pacchetto pubblicato.
 - Chi gestisce vede solo email, piano, scadenze, ultimo accesso e il numero di elementi salvati: mai contenuti.
 
+## Due dispositivi insieme
+- Ogni record ha una versione (`rev`), gestita dal database. Si scrive solo partendo dalla versione attuale.
+- Se un altro dispositivo ha salvato prima, `merge.ts` unisce le due modifiche campo per campo. Se hanno cambiato lo stesso campo
+  l'app non salva, lo dice e lascia il testo nel modulo.
+- Le modifiche altrui arrivano quando si torna sull'app, ogni minuto e alla chiusura di un modulo; mai mentre un modulo è aperto.
+- Chi elimina vince su chi modifica: una scheda eliminata non ricompare.
+
 ## Come si prova
-    tsc -p . && node --test "test/*.test.mjs"   # 86 test: cifratura, regole, account, iscrizioni, portale
+    tsc -p . && node --test "test/*.test.mjs"   # 96 test: cifratura, regole, account, iscrizioni, portale
     bash db/run-rls-test.sh                      # isolamento tra professionisti, inviti, scadenze, console operatore
 
 Il test del database gira su un Postgres temporaneo con uno schema `auth` simulato, non su Supabase vero.
 
 ## Limiti noti
 - Derivazione della chiave con PBKDF2 (600.000 iterazioni); Argon2id sarebbe meglio.
-- Provato in Chrome (desktop e telefono simulato). Non provato su Safari/iPhone reali. Serve HTTPS o localhost (WebCrypto).
-- Con due dispositivi che modificano lo stesso record vince l'ultimo salvataggio: da rivedere prima di aprire a chi lavora da più dispositivi.
+- Provato in Chrome e in WebKitGTK (il motore di Safari, su Linux) a 390 e 320 px. Non ancora provato su un iPhone reale. Serve HTTPS o localhost (WebCrypto).
 - Alla chiusura la chiave sparisce: la passphrase va reinserita a ogni apertura.
 - Il server vede: tipo di record, date, numero e dimensione dei record, email dell'account del professionista.
 - Il portale NON usa Supabase Auth per le persone: la loro email resterebbe in chiaro. La funzione `portal` salva solo l'impronta.

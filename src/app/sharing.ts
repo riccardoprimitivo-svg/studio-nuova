@@ -99,10 +99,15 @@ export class Sharing {
     const json = JSON.stringify(pkg) + "|" + email;
     if (this.last.get(rec.value.shareId) === json) return; // nulla di nuovo
     if (!EMAIL.test(email)) return; // email tolta: si tiene l'ultimo pacchetto, ma non si aggiorna
-    const rev = rec.value.rev + 1;
-    const sealed = await sealPackage(fromB64(rec.value.key), rec.value.shareId, rev, pkg);
+    let rev = rec.value.rev + 1;
+    const send = async () => this.server.publish(rec.value.shareId, { email, sealed: await sealPackage(fromB64(rec.value.key), rec.value.shareId, rev, pkg), rev });
     try {
-      await this.server.publish(rec.value.shareId, { email, sealed, rev });
+      await send().catch(async (e) => {
+        if (!(e instanceof PortalError) || e.code !== "conflict") throw e;
+        // Ha pubblicato prima un altro dispositivo: si riparte dalla versione che c'è sul server.
+        rev = (await this.server.currentRev(rec.value.shareId)) + 1;
+        await send();
+      });
     } catch (e) {
       if (e instanceof PortalError && e.code === "revoked") {
         await this.studio.save<ShareRecord>("share_key", { ...rec.value, active: false }, recordId);
@@ -111,7 +116,18 @@ export class Sharing {
       throw e;
     }
     this.last.set(rec.value.shareId, json);
-    await this.studio.save<ShareRecord>("share_key", { ...rec.value, rev, email }, recordId);
+    await this.saveRev(recordId, rev, email);
+  }
+
+  /** La versione è solo un contatore: se un altro dispositivo l'ha già portata avanti, vale la sua. */
+  private async saveRev(recordId: string, rev: number, email: string): Promise<void> {
+    const cur = this.studio.get<ShareRecord>(recordId);
+    if (!cur) return;
+    try {
+      await this.studio.save<ShareRecord>("share_key", { ...cur.value, rev, email }, recordId);
+    } catch (e) {
+      if (!(e instanceof StudioError)) throw e;
+    }
   }
 
   /** Riallinea tutte le condivisioni attive: pubblica solo quelle cambiate. */
@@ -119,6 +135,7 @@ export class Sharing {
     if (this.busy) return;
     this.busy = true;
     try {
+      await this.studio.refresh(); // il portale va costruito sui dati più recenti, non solo su quelli di questo dispositivo
       for (const s of this.list().filter((x) => x.value.active)) await this.publish(s.id);
     } finally {
       this.busy = false;

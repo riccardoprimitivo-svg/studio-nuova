@@ -76,6 +76,16 @@ select pg_temp.expect('rev incrementata dal server, non dal client',
 select pg_temp.expect('updated_at impostata dal server',
   (select updated_at from public.records where id = 'aaaaaaaa-0000-0000-0000-000000000001') > '2020-01-01');
 
+-- ---- due dispositivi: scrive solo chi parte dalla versione attuale
+create temp table scritture (chi text, righe int);
+with u as (update public.records set ct = 'dal telefono' where id = 'aaaaaaaa-0000-0000-0000-000000000001' and rev = 2 returning 1)
+  insert into scritture select 'telefono', count(*) from u;
+with u as (update public.records set ct = 'dal computer' where id = 'aaaaaaaa-0000-0000-0000-000000000001' and rev = 2 returning 1)
+  insert into scritture select 'computer', count(*) from u;
+select pg_temp.expect('la seconda scrittura sulla stessa versione non passa',
+  (select righe from scritture where chi = 'telefono') = 1 and (select righe from scritture where chi = 'computer') = 0
+  and (select ct from public.records where id = 'aaaaaaaa-0000-0000-0000-000000000001') = 'dal telefono');
+
 -- ---- chi non è autenticato non vede nulla; lo schema private è chiuso
 reset role;
 set role anon;

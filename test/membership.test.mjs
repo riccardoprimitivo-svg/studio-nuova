@@ -82,7 +82,7 @@ test("se il database rifiuta la scrittura per scadenza, l'app lo dice invece di 
   const { auth, fetchFn } = await signedIn((p) => ({ status: 403, data: { code: "42501", message: 'new row violates row-level security policy for table "records"' } }));
   const backend = new SupabaseBackend(auth, fetchFn);
   await assert.rejects(
-    () => backend.put({ id: "11111111-1111-1111-1111-111111111111", kind: "person", iv: "AAAAAAAAAAAA", ct: "x", updatedAt: "" }),
+    () => backend.put({ id: "11111111-1111-1111-1111-111111111111", kind: "person", iv: "AAAAAAAAAAAA", ct: "x", updatedAt: "" }, null),
     (e) => e instanceof CloudError && e.code === "inactive" && /leggere e scaricare/.test(e.message),
   );
 });

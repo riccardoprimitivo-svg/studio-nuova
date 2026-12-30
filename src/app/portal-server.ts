@@ -20,6 +20,8 @@ export class PortalError extends Error {
 export interface PortalServer {
   /** Pubblica o aggiorna. `rev` deve essere quello attuale + 1 (1 la prima volta). */
   publish(shareId: string, input: { email: string; sealed: Sealed; rev: number }): Promise<void>;
+  /** Versione pubblicata ora (0 se non c'è). Serve a ripartire dopo un "conflict". */
+  currentRev(shareId: string): Promise<number>;
   revoke(shareId: string): Promise<void>;
   /** Risponde sempre allo stesso modo, che l'email sia giusta o no. In prova restituisce il codice. */
   requestCode(shareId: string, email: string): Promise<{ sent: true; demoCode?: string }>;
@@ -106,6 +108,10 @@ export class LocalPortalServer implements PortalServer {
     if (input.rev !== (prev?.rev ?? 0) + 1) throw new PortalError("conflict", "Versione non aggiornata.");
     const row: ShareRow = { emailHash: await hashEmail(input.email, this.pepper()), sealed: input.sealed, rev: input.rev, revoked: false };
     this.kv.set(`share:${shareId}`, JSON.stringify(row));
+  }
+
+  async currentRev(shareId: string) {
+    return this.row(shareId)?.rev ?? 0;
   }
 
   async revoke(shareId: string) {

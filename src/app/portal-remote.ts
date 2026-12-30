@@ -41,6 +41,17 @@ export class RemotePortalServer implements PortalServer {
   async publish(shareId: string, input: { email: string; sealed: Sealed; rev: number }) {
     await this.call({ action: "publish", shareId, email: input.email, iv: input.sealed.iv, ct: input.sealed.ct, rev: input.rev }, true);
   }
+  /** Il professionista può leggere direttamente le proprie condivisioni. */
+  async currentRev(shareId: string) {
+    const token = await this.cfg.accessToken?.();
+    if (!token) throw new PortalError("invalid", "Accedi di nuovo per aggiornare il portale.");
+    const res = await (this.cfg.fetchFn ?? fetch)(`${this.cfg.url.replace(/\/$/, "")}/rest/v1/portal_shares?id=eq.${shareId}&select=rev`, {
+      headers: { apikey: this.cfg.publicKey, authorization: `Bearer ${token}` },
+    });
+    const rows = res.ok ? await res.json().catch(() => null) : null;
+    if (!Array.isArray(rows)) throw new PortalError("invalid", "Non riesco ad aggiornare il portale. Riprova tra poco.");
+    return (rows[0]?.rev as number | undefined) ?? 0;
+  }
   async revoke(shareId: string) {
     await this.call({ action: "revoke", shareId }, true);
   }

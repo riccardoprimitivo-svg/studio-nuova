@@ -16,6 +16,7 @@ import {
   type Vault,
 } from "../crypto.js";
 import type { Acceptance } from "./legal.js";
+import { merge3, sameValue } from "./merge.js";
 import type { Entity } from "./model.js";
 
 export type Kind = "person" | "meeting" | "package" | "structure" | "payment" | "setting" | "share_key";
@@ -24,7 +25,18 @@ export interface StoredRecord extends Sealed {
   id: string;
   kind: Kind;
   updatedAt: string;
+  /** Versione del record: cresce a ogni modifica. La decide chi conserva i dati, non l'app. */
+  rev?: number;
 }
+
+/** Il record nel frattempo è cambiato (o sparito): un altro dispositivo ha salvato prima. */
+export class ConflictError extends Error {
+  constructor() {
+    super("Un altro dispositivo ha salvato prima di questo.");
+  }
+}
+
+const revOf = (r: { rev?: number } | undefined) => r?.rev ?? 1;
 
 export interface Meta {
   professionalId: string;
@@ -34,15 +46,29 @@ export interface Meta {
 }
 
 export interface Backend {
-  getMeta(): Promise<Meta | null>;
+  /** `fresh`: ignora le copie in memoria. Serve prima di riscrivere la chiave avvolta. */
+  getMeta(fresh?: boolean): Promise<Meta | null>;
   setMeta(m: Meta): Promise<void>;
   list(): Promise<StoredRecord[]>;
-  put(r: StoredRecord): Promise<void>;
+  /** Solo id e versione: serve a capire cosa è cambiato senza riscaricare tutto. */
+  versions(): Promise<{ id: string; rev: number }[]>;
+  read(id: string): Promise<StoredRecord | null>;
+  /**
+   * Scrive e restituisce la nuova versione. `expected` è la versione su cui si è lavorato, o null per un
+   * record nuovo: se non coincide più lancia ConflictError e non scrive nulla.
+   */
+  put(r: StoredRecord, expected: number | null): Promise<number>;
   del(id: string): Promise<void>;
   /** Cancella tutto, impostazioni comprese. */
   wipe(): Promise<void>;
   /** Con un account, l'identità del professionista è quella dell'account. */
   readonly fixedProfessionalId?: string;
+}
+
+/** Controlla la versione attesa e restituisce la prossima. */
+function nextRev(current: StoredRecord | undefined, expected: number | null): number {
+  if (expected === null ? current !== undefined : !current || revOf(current) !== expected) throw new ConflictError();
+  return (expected ?? 0) + 1;
 }
 
 /** Per i test e per le prove: niente persistenza. */
@@ -58,8 +84,16 @@ export class MemoryBackend implements Backend {
   async list() {
     return [...this.rows.values()];
   }
-  async put(r: StoredRecord) {
-    this.rows.set(r.id, r);
+  async versions() {
+    return [...this.rows.values()].map((r) => ({ id: r.id, rev: revOf(r) }));
+  }
+  async read(id: string) {
+    return this.rows.get(id) ?? null;
+  }
+  async put(r: StoredRecord, expected: number | null) {
+    const rev = nextRev(this.rows.get(r.id), expected);
+    this.rows.set(r.id, { ...r, rev });
+    return rev;
   }
   async del(id: string) {
     this.rows.delete(id);
@@ -111,11 +145,19 @@ export class LocalBackend implements Backend {
   async list() {
     return this.persistent ? Object.values(this.all()) : this.mem.list();
   }
-  async put(r: StoredRecord) {
-    if (!this.persistent) return this.mem.put(r);
+  async versions() {
+    return (await this.list()).map((r) => ({ id: r.id, rev: revOf(r) }));
+  }
+  async read(id: string) {
+    return this.persistent ? (this.all()[id] ?? null) : this.mem.read(id);
+  }
+  async put(r: StoredRecord, expected: number | null) {
+    if (!this.persistent) return this.mem.put(r, expected);
     const all = this.all();
-    all[r.id] = r;
+    const rev = nextRev(all[r.id], expected);
+    all[r.id] = { ...r, rev };
     localStorage.setItem(this.k("records"), JSON.stringify(all));
+    return rev;
   }
   async del(id: string) {
     if (!this.persistent) return this.mem.del(id);
@@ -135,7 +177,11 @@ export class StudioError extends Error {}
 type Listener = () => void;
 
 export class Studio {
-  private cache = new Map<string, { kind: Kind; value: unknown }>();
+  private cache = new Map<string, { kind: Kind; value: unknown; rev: number }>();
+  /** Scritture in corso o appena finite: un aggiornamento partito prima non deve sovrascriverle. */
+  private writes = 0;
+  /** Falso mentre c'è un modulo aperto: i dati sotto il modulo non devono cambiare. Lo imposta l'interfaccia. */
+  canRefresh: () => boolean = () => true;
   private listeners = new Set<Listener>();
 
   private constructor(
@@ -176,10 +222,34 @@ export class Studio {
 
   private async load() {
     this.cache.clear();
-    for (const r of await this.backend.list()) {
-      const value = await decryptRecord(this.master, { professionalId: this.professionalId, recordId: r.id, kind: r.kind }, r);
-      this.cache.set(r.id, { kind: r.kind, value });
-    }
+    for (const r of await this.backend.list()) this.cache.set(r.id, await this.open(r));
+  }
+
+  private async open(r: StoredRecord) {
+    const value = await decryptRecord(this.master, { professionalId: this.professionalId, recordId: r.id, kind: r.kind }, r);
+    return { kind: r.kind, value, rev: revOf(r) };
+  }
+
+  /**
+   * Prende le modifiche fatte da altri dispositivi. Restituisce vero se qualcosa è cambiato.
+   * Con `force` procede anche con un modulo aperto: solo per operazioni che non partono da dati già a schermo.
+   */
+  async refresh(force = false): Promise<boolean> {
+    const allowed = () => force || this.canRefresh();
+    if (!allowed()) return false;
+    const writes = this.writes;
+    const remote = new Map((await this.backend.versions()).map((v) => [v.id, v.rev]));
+    const changed = [...remote].filter(([id, rev]) => this.cache.get(id)?.rev !== rev).map(([id]) => id);
+    const gone = [...this.cache.keys()].filter((id) => !remote.has(id));
+    if (!changed.length && !gone.length) return false;
+    const rows = changed.length > 20 ? (await this.backend.list()).filter((r) => changed.includes(r.id)) : (await Promise.all(changed.map((id) => this.backend.read(id)))).filter((r) => r !== null);
+    const opened = await Promise.all(rows.map(async (r) => [r.id, await this.open(r)] as const));
+    // Nel frattempo si è salvato qualcosa o si è aperto un modulo: si riprova al prossimo giro.
+    if (writes !== this.writes || !allowed()) return false;
+    for (const id of gone) this.cache.delete(id);
+    for (const [id, e] of opened) this.cache.set(id, e);
+    this.emit();
+    return true;
   }
 
   subscribe(fn: Listener): () => void {
@@ -206,17 +276,49 @@ export class Studio {
     const recordId = id ?? globalThis.crypto.randomUUID();
     const existing = this.cache.get(recordId);
     if (existing && existing.kind !== kind) throw new StudioError("Il tipo di un record non può cambiare.");
-    const sealed = await encryptRecord(this.master, { professionalId: this.professionalId, recordId, kind }, value);
-    await this.backend.put({ id: recordId, kind, ...sealed, updatedAt: new Date().toISOString() });
-    this.cache.set(recordId, { kind, value });
-    this.emit();
-    return { id: recordId, value };
+    this.writes++;
+    try {
+      let next: unknown = value;
+      let expected = existing?.rev ?? null;
+      for (let attempt = 0; ; attempt++) {
+        const sealed = await encryptRecord(this.master, { professionalId: this.professionalId, recordId, kind }, next);
+        try {
+          const rev = await this.backend.put({ id: recordId, kind, ...sealed, updatedAt: new Date().toISOString() }, expected);
+          this.cache.set(recordId, { kind, value: next, rev });
+          this.emit();
+          return { id: recordId, value: next as T };
+        } catch (e) {
+          if (!(e instanceof ConflictError) || !existing || attempt >= 4) throw e;
+        }
+        // Un altro dispositivo ha salvato prima: si riparte dalla sua versione, unendo le due modifiche.
+        const row = await this.backend.read(recordId);
+        if (!row) throw new StudioError("Questo elemento è stato eliminato da un altro dispositivo. Se ti serve, copia quello che hai scritto prima di chiudere.");
+        const theirs = await this.open(row);
+        const merged = merge3(existing.value, value, theirs.value);
+        if (!merged.ok)
+          throw new StudioError("Un altro dispositivo ha appena modificato gli stessi dati. Non ho salvato, per non cancellare quelle modifiche: copia quello che hai scritto, chiudi e riapri.");
+        if (sameValue(merged.value, theirs.value)) {
+          this.cache.set(recordId, theirs);
+          this.emit();
+          return { id: recordId, value: theirs.value as T };
+        }
+        next = merged.value;
+        expected = theirs.rev;
+      }
+    } finally {
+      this.writes++;
+    }
   }
 
   async remove(...ids: string[]): Promise<void> {
-    for (const id of ids) await this.backend.del(id);
-    for (const id of ids) this.cache.delete(id);
-    this.emit();
+    this.writes++;
+    try {
+      for (const id of ids) await this.backend.del(id);
+      for (const id of ids) this.cache.delete(id);
+      this.emit();
+    } finally {
+      this.writes++;
+    }
   }
 
   // ---- Accettazione dei testi legali ---------------------------------------
@@ -226,7 +328,7 @@ export class Studio {
   }
 
   async accept(a: Acceptance): Promise<void> {
-    const meta = await this.backend.getMeta();
+    const meta = await this.backend.getMeta(true);
     if (!meta) throw new StudioError("Archivio non trovato.");
     await this.backend.setMeta({ ...meta, acceptance: a });
   }
@@ -235,7 +337,7 @@ export class Studio {
 
   /** Nuova passphrase. I record non si toccano: cambia solo l'avvolgimento della chiave principale. */
   async changePassphrase(oldPass: string, newPass: string): Promise<void> {
-    const meta = await this.backend.getMeta();
+    const meta = await this.backend.getMeta(true);
     if (!meta) throw new StudioError("Archivio non trovato.");
     const vault = await changePassphrase(meta.vault, oldPass, newPass);
     await this.backend.setMeta({ ...meta, vault });
@@ -243,7 +345,7 @@ export class Studio {
 
   /** Nuovo codice di recupero: il vecchio smette di funzionare. Richiede la passphrase. */
   async newRecoveryCode(passphrase: string): Promise<string> {
-    const meta = await this.backend.getMeta();
+    const meta = await this.backend.getMeta(true);
     if (!meta) throw new StudioError("Archivio non trovato.");
     const r = await rotateRecoveryCode(meta.vault, passphrase);
     await this.backend.setMeta({ ...meta, vault: r.vault });

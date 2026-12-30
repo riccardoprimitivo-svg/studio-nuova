@@ -34,6 +34,7 @@ export function findByName(studio: Studio, name: string, exceptId?: string): Ent
 export async function addPerson(studio: Studio, input: PersonInput): Promise<Entity<Person>> {
   const name = clean(input.name);
   if (!name) throw new StudioError("Serve almeno il nome.");
+  await studio.refresh(true); // potrebbe averla già aggiunta un altro dispositivo
   const dup = findByName(studio, name);
   if (dup) throw new StudioError(`${dup.value.name} è già tra le persone.`);
   return studio.save<Person>("person", {
@@ -69,6 +70,7 @@ export async function updatePerson(studio: Studio, id: string, input: PersonInpu
 
 /** Cancella la persona con tutto ciò che la riguarda. L'app chiede conferma prima di chiamarla. */
 export async function deletePerson(studio: Studio, id: string): Promise<void> {
+  await studio.refresh(true); // anche ciò che è stato aggiunto da un altro dispositivo
   const ids = [
     id,
     ...studio.list<Meeting>("meeting").filter((m) => m.value.personId === id).map((m) => m.id),

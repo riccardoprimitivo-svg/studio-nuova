@@ -3,7 +3,7 @@
 
 import type { Vault } from "../crypto.js";
 import type { Acceptance } from "./legal.js";
-import { storageWorks, type Backend, type Meta, type StoredRecord } from "./store.js";
+import { ConflictError, storageWorks, type Backend, type Meta, type StoredRecord } from "./store.js";
 
 export interface CloudConfig {
   url: string;
@@ -200,6 +200,8 @@ export class Auth {
   }
 }
 
+const PAGE = 500;
+
 /** I record cifrati e la chiave avvolta stanno su Supabase; ognuno vede solo le proprie righe. */
 export class SupabaseBackend implements Backend {
   readonly persistent = true;
@@ -243,8 +245,8 @@ export class SupabaseBackend implements Backend {
     return res.status === 204 ? null : res.json().catch(() => null);
   }
 
-  async getMeta(): Promise<Meta | null> {
-    if (this.meta !== undefined) return this.meta;
+  async getMeta(fresh = false): Promise<Meta | null> {
+    if (!fresh && this.meta !== undefined) return this.meta;
     const id = this.fixedProfessionalId;
     const pro = await this.rest(`professionals?id=eq.${id}&select=acceptance`);
     const vault = await this.rest(`vaults?professional_id=eq.${id}&select=kdf,by_passphrase,by_recovery`);
@@ -291,17 +293,56 @@ export class SupabaseBackend implements Backend {
     this.meta = m;
   }
 
-  async list(): Promise<StoredRecord[]> {
-    const rows = await this.rest(`records?professional_id=eq.${this.fixedProfessionalId}&deleted_at=is.null&select=id,kind,iv,ct,updated_at&limit=100000`);
-    return (rows as any[]).map((r) => ({ id: r.id, kind: r.kind, iv: r.iv, ct: r.ct, updatedAt: r.updated_at }));
+  /** Il server restituisce al massimo 1000 righe per volta, senza avvisare: si va a pagine. */
+  private async pages(select: string): Promise<any[]> {
+    const out: any[] = [];
+    for (let after = ""; ; ) {
+      const rows = (await this.rest(
+        `records?professional_id=eq.${this.fixedProfessionalId}&deleted_at=is.null&select=${select}${after ? `&id=gt.${after}` : ""}&order=id&limit=${PAGE}`,
+      )) as any[] | null;
+      // Una risposta illeggibile non va scambiata per un archivio vuoto.
+      if (!Array.isArray(rows)) throw new CloudError("other", "Non riesco a leggere i dati. Riprova.");
+      out.push(...rows);
+      if (rows.length < PAGE) return out;
+      after = rows[rows.length - 1].id;
+    }
   }
 
-  async put(r: StoredRecord): Promise<void> {
-    await this.rest("records?on_conflict=id", {
-      method: "POST",
-      prefer: "resolution=merge-duplicates,return=minimal",
-      body: { id: r.id, professional_id: this.fixedProfessionalId, kind: r.kind, iv: r.iv, ct: r.ct },
-    });
+  private toRecord(r: any): StoredRecord {
+    return { id: r.id, kind: r.kind, iv: r.iv, ct: r.ct, updatedAt: r.updated_at, rev: r.rev };
+  }
+
+  async list(): Promise<StoredRecord[]> {
+    return (await this.pages("id,kind,iv,ct,updated_at,rev")).map((r) => this.toRecord(r));
+  }
+
+  async versions(): Promise<{ id: string; rev: number }[]> {
+    return this.pages("id,rev");
+  }
+
+  async read(id: string): Promise<StoredRecord | null> {
+    const rows = await this.rest(`records?id=eq.${id}&professional_id=eq.${this.fixedProfessionalId}&deleted_at=is.null&select=id,kind,iv,ct,updated_at,rev`);
+    if (!Array.isArray(rows)) throw new CloudError("other", "Non riesco a leggere i dati. Riprova.");
+    return rows[0] ? this.toRecord(rows[0]) : null;
+  }
+
+  /** La versione la controlla il database nella stessa istruzione che scrive: due salvataggi insieme non si sovrascrivono. */
+  async put(r: StoredRecord, expected: number | null): Promise<number> {
+    const rows =
+      expected === null
+        ? await this.rest("records?select=rev", {
+            method: "POST",
+            prefer: "return=representation",
+            body: { id: r.id, professional_id: this.fixedProfessionalId, kind: r.kind, iv: r.iv, ct: r.ct },
+          })
+        : await this.rest(`records?id=eq.${r.id}&professional_id=eq.${this.fixedProfessionalId}&rev=eq.${expected}&select=rev`, {
+            method: "PATCH",
+            prefer: "return=representation",
+            body: { iv: r.iv, ct: r.ct },
+          });
+    if (!Array.isArray(rows)) throw new CloudError("other", "Il salvataggio non è riuscito. Riprova.");
+    if (!rows[0]) throw new ConflictError();
+    return rows[0].rev;
   }
 
   async del(id: string): Promise<void> {
