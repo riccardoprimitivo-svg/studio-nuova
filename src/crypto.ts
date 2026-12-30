@@ -149,16 +149,41 @@ export async function unlockWithPassphrase(vault: Vault, passphrase: string): Pr
   return importAes(await masterRawFromPassphrase(vault, passphrase), false);
 }
 
-export async function unlockWithRecovery(vault: Vault, recoveryCode: string): Promise<CryptoKey> {
+async function masterRawFromRecovery(vault: Vault, recoveryCode: string): Promise<Bytes> {
   const raw = await parseRecoveryCode(recoveryCode);
   const key = await importAes(raw, false);
-  let masterRaw: Bytes;
   try {
-    masterRaw = await aesDecrypt(key, vault.byRecovery, "vault:recovery");
+    return await aesDecrypt(key, vault.byRecovery, "vault:recovery");
   } catch {
     throw new CryptoError("chiave di recupero errata");
   }
-  return importAes(masterRaw, false);
+}
+
+export async function unlockWithRecovery(vault: Vault, recoveryCode: string): Promise<CryptoKey> {
+  return importAes(await masterRawFromRecovery(vault, recoveryCode), false);
+}
+
+/** Passphrase persa: con il codice di recupero se ne sceglie una nuova. Il codice usato smette di valere e ne nasce un altro. */
+export async function resetWithRecovery(
+  vault: Vault,
+  recoveryCode: string,
+  newPass: string,
+): Promise<{ vault: Vault; recoveryCode: string }> {
+  if (newPass.length < 10) throw new CryptoError("passphrase troppo corta (minimo 10 caratteri)");
+  const masterRaw = await masterRawFromRecovery(vault, recoveryCode);
+  const salt = randomBytes(16);
+  const kek = await deriveKek(newPass, salt, vault.kdf.iterations);
+  const recoveryRaw = randomBytes(32);
+  const key = await importAes(recoveryRaw, false);
+  return {
+    vault: {
+      ...vault,
+      kdf: { ...vault.kdf, salt: toB64(salt) },
+      byPassphrase: await aesEncrypt(kek, masterRaw, "vault:passphrase"),
+      byRecovery: await aesEncrypt(key, masterRaw, "vault:recovery"),
+    },
+    recoveryCode: await formatRecoveryCode(recoveryRaw),
+  };
 }
 
 /** Cambia la passphrase senza toccare i record: cambia solo l'avvolgimento della chiave principale. */

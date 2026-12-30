@@ -191,7 +191,8 @@ function renderRecover(root: HTMLElement, backend: Backend, onOpen: (s: Studio) 
         err.hidden = true;
         go.disabled = true;
         try {
-          onOpen(await Studio.unlock(backend, { recoveryCode: code.value }));
+          const studio = await Studio.unlock(backend, { recoveryCode: code.value });
+          renderNewPassphrase(root, studio, code.value, () => onOpen(studio));
         } catch {
           err.textContent = "Codice non riconosciuto. Controlla di averlo copiato per intero.";
           err.hidden = false;
@@ -206,4 +207,44 @@ function renderRecover(root: HTMLElement, backend: Backend, onOpen: (s: Studio) 
     h("p", { class: "small" }, h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); renderUnlock(root, backend, onOpen); } }, "Torna alla passphrase")),
   );
   root.replaceChildren(frame(form));
+}
+
+/** Aperto con il codice: la vecchia passphrase è persa, quindi se ne sceglie subito una nuova. */
+function renderNewPassphrase(root: HTMLElement, studio: Studio, code: string, done: () => void) {
+  const pass = h("input", { type: "password", autocomplete: "new-password", id: "pass", minlength: 10, required: true });
+  const pass2 = h("input", { type: "password", autocomplete: "new-password", id: "pass2", required: true });
+  const err = h("p", { class: "form-error", role: "alert" });
+  err.hidden = true;
+  const go = h("button", { type: "submit", class: "btn btn-primary btn-wide" }, "Salva la nuova passphrase");
+  const form = h(
+    "form",
+    {
+      onsubmit: async (e: Event) => {
+        e.preventDefault();
+        err.hidden = true;
+        if (pass.value.length < 10) return fail("La passphrase è troppo corta (minimo 10 caratteri).");
+        if (pass.value !== pass2.value) return fail("Le due passphrase non coincidono.");
+        go.disabled = true;
+        try {
+          renderRecovery(root, await studio.resetPassphrase(code, pass.value), done);
+        } catch (ex) {
+          fail(ex instanceof Error ? ex.message : "Non sono riuscito a salvare la nuova passphrase.");
+        }
+      },
+    },
+    h("h1", { class: "lock-title" }, "Scegli una nuova passphrase"),
+    h("p", { class: "lead" }, "Il codice è giusto e i tuoi dati sono al loro posto. Dopo ti darò un codice di recupero nuovo: quello che hai usato smetterà di funzionare."),
+    h("label", { class: "field" }, h("span", { class: "field-label" }, "Nuova passphrase"), pass, h("span", { class: "field-hint" }, "Almeno 10 caratteri. Meglio una frase che una parola.")),
+    h("label", { class: "field" }, h("span", { class: "field-label" }, "Ripeti la nuova passphrase"), pass2),
+    err,
+    go,
+    h("p", { class: "small" }, h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); done(); } }, "Entra senza cambiarla")),
+  );
+  function fail(msg: string) {
+    err.textContent = msg;
+    err.hidden = false;
+    go.disabled = false;
+  }
+  root.replaceChildren(frame(form));
+  pass.focus();
 }

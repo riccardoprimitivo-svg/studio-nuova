@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createAccount, unlockWithPassphrase, unlockWithRecovery, changePassphrase, rotateRecoveryCode,
+  createAccount, unlockWithPassphrase, unlockWithRecovery, changePassphrase, rotateRecoveryCode, resetWithRecovery,
   encryptRecord, decryptRecord, PBKDF2_ITERATIONS,
   createShareKey, wrapShareKey, unwrapShareKey, sealPackage, openPackage, buildInviteLink, parseInviteLink,
   hashEmail, normalizeEmail, newOtp, hashOtp, constantTimeEqual,
@@ -65,6 +65,19 @@ test("rotazione della chiave di recupero: la vecchia smette di funzionare", asyn
   const { vault: v2, recoveryCode: fresh } = await rotateRecoveryCode(vault, PASS_A);
   await rejects(() => unlockWithRecovery(v2, old), /errata/);
   await unlockWithRecovery(v2, fresh);
+});
+
+test("passphrase persa: con il codice se ne sceglie una nuova, vecchia passphrase e vecchio codice non aprono più", async () => {
+  const { vault, master, recoveryCode: old } = await createAccount(PASS_A, FAST);
+  const sealed = await encryptRecord(master, ctx("A", "r1"), { x: 7 });
+  await rejects(() => resetWithRecovery(vault, old, "corta"), /troppo corta/);
+  const { recoveryCode: other } = await createAccount(PASS_B, FAST);
+  await rejects(() => resetWithRecovery(vault, other, PASS_B), /errata/);
+  const { vault: v2, recoveryCode: fresh } = await resetWithRecovery(vault, old, PASS_B);
+  await rejects(() => unlockWithPassphrase(v2, PASS_A), /passphrase errata/);
+  await rejects(() => unlockWithRecovery(v2, old), /errata/);
+  for (const m of [await unlockWithPassphrase(v2, PASS_B), await unlockWithRecovery(v2, fresh)])
+    assert.deepEqual(await decryptRecord(m, ctx("A", "r1"), sealed), { x: 7 });
 });
 
 test("un blocco cifrato spostato su un altro record o tipo non si apre", async () => {

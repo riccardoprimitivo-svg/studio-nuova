@@ -9,6 +9,7 @@ import {
   createAccount,
   decryptRecord,
   encryptRecord,
+  resetWithRecovery,
   rotateRecoveryCode,
   unlockWithPassphrase,
   unlockWithRecovery,
@@ -348,6 +349,15 @@ export class Studio {
     const meta = await this.backend.getMeta(true);
     if (!meta) throw new StudioError("Archivio non trovato.");
     const r = await rotateRecoveryCode(meta.vault, passphrase);
+    await this.backend.setMeta({ ...meta, vault: r.vault });
+    return r.recoveryCode;
+  }
+
+  /** Passphrase persa: nuova passphrase e nuovo codice, in una sola scrittura. Restituisce il codice nuovo. */
+  async resetPassphrase(recoveryCode: string, newPass: string): Promise<string> {
+    const meta = await this.backend.getMeta(true);
+    if (!meta) throw new StudioError("Archivio non trovato.");
+    const r = await resetWithRecovery(meta.vault, recoveryCode, newPass);
     await this.backend.setMeta({ ...meta, vault: r.vault });
     return r.recoveryCode;
   }
