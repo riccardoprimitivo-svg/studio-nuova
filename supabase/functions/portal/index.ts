@@ -3,7 +3,7 @@
 // Non conosce la chiave di condivisione né il contenuto dei pacchetti (arrivano già cifrati).
 import postgres from "npm:postgres@3";
 
-const PEPPER = Deno.env.get("PORTAL_PEPPER") ?? "";
+let PEPPER = Deno.env.get("PORTAL_PEPPER") ?? "";
 const BREVO_KEY = Deno.env.get("BREVO_API_KEY") ?? "";
 const MAIL_FROM = Deno.env.get("MAIL_FROM") ?? "studio@opificiovocale.it";
 const MAIL_NAME = Deno.env.get("MAIL_FROM_NAME") ?? "Studio.";
@@ -23,6 +23,15 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json", "cache-control": "no-store" } });
 const fail = (code: string, message: string, status: number) => json({ error: code, message }, status);
+
+/** La chiave delle impronte sta cifrata nel Vault di Supabase, salvo che sia impostata come segreto della funzione. */
+async function pepperReady(): Promise<boolean> {
+  if (PEPPER.length < 32) {
+    const [row] = await sql`select decrypted_secret from vault.decrypted_secrets where name = 'portal_pepper'`;
+    PEPPER = row?.decrypted_secret ?? "";
+  }
+  return PEPPER.length >= 32;
+}
 
 async function hmac(message: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", enc.encode(PEPPER), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -75,7 +84,6 @@ async function sendCode(to: string, code: string) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return fail("invalid", "Richiesta non valida.", 405);
-  if (!PEPPER || PEPPER.length < 32) return fail("unavailable", "Servizio non ancora configurato.", 503);
   let b: Record<string, any>;
   try {
     b = await req.json();
@@ -86,6 +94,7 @@ Deno.serve(async (req) => {
   if (!UUID.test(shareId) && b.action !== "forget") return fail("invalid", "Dati non validi.", 400);
 
   try {
+    if (!(await pepperReady())) return fail("unavailable", "Servizio non ancora configurato.", 503);
     switch (b.action) {
       case "publish": {
         const uid = await userId(req);
