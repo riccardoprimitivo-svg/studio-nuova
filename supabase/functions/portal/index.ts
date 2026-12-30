@@ -5,7 +5,7 @@ import postgres from "npm:postgres@3";
 
 let PEPPER = Deno.env.get("PORTAL_PEPPER") ?? "";
 const BREVO_KEY = Deno.env.get("BREVO_API_KEY") ?? "";
-const MAIL_FROM = Deno.env.get("MAIL_FROM") ?? "studio@opificiovocale.it";
+const MAIL_FROM = Deno.env.get("MAIL_FROM") ?? "studio@vocestudio.it";
 const MAIL_NAME = Deno.env.get("MAIL_FROM_NAME") ?? "Studio.";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
