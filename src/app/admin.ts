@@ -6,7 +6,8 @@
 // - "assente retribuito" vale come svolto;
 // - a pacchetto: prezzo diviso per il numero di incontri; altrimenti la tariffa della persona;
 // - dentro una struttura: a incontro, a ora (durata dell'incontro) o al mese
-//   (una quota per ogni mese in cui c'è almeno un incontro).
+//   (una quota per ogni mese in cui c'è almeno un incontro);
+// - in un incontro di gruppo ogni persona paga la sua parte, ma una struttura paga una volta sola.
 
 import {
   normalizePerson,
@@ -57,6 +58,8 @@ export function lines(book: Book, now: Date): Line[] {
   // Per le quote mensili: struttura -> mese -> {fatto, in programma}
   const months = new Map<string, Map<string, { done: boolean; planned: boolean }>>();
 
+  const paidGroups = new Set<string>(); // struttura + gruppo già contati
+
   for (const m of book.meetings) {
     const person = people.get(m.value.personId);
     if (!person) continue;
@@ -76,6 +79,11 @@ export function lines(book: Book, now: Date): Line[] {
         months.set(sid, byMonth);
         continue;
       }
+      if (m.value.groupId) {
+        const k = `${sid}:${m.value.groupId}`;
+        if (paidGroups.has(k)) continue;
+        paidGroups.add(k);
+      }
       const minutes = finite(m.value.minutes) || finite(structure.minutes) || 60;
       const amount =
         structure.mode === "per_hour" ? round2((finite(structure.amount) * minutes) / 60) : round2(finite(structure.amount));
@@ -85,7 +93,7 @@ export function lines(book: Book, now: Date): Line[] {
 
     const pkg = m.value.packageId ? packages.get(m.value.packageId) : undefined;
     const perMeeting =
-      pkg && finite(pkg.price) > 0 && finite(pkg.total) > 0 ? round2(finite(pkg.price) / pkg.total) : finite(person.rate);
+      pkg && finite(pkg.price) > 0 && finite(pkg.total) > 0 ? round2(finite(pkg.price) / pkg.total) : m.value.fee !== undefined ? finite(m.value.fee) : finite(person.rate);
     out.push({ ownerKind: "person", ownerId: m.value.personId, meetingId: m.id, at: m.value.at, amount: perMeeting, state });
   }
 

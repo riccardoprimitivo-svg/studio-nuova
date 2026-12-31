@@ -4,6 +4,8 @@ import { field, h, icon, nextFullHour, openSheet, toast } from "./dom.js";
 import { normalizePerson, type Entity, type Meeting, type Person } from "./model.js";
 import { activePackage, saveMeeting } from "./people.js";
 import { WEEKDAYS } from "./persona-extra.js";
+import { openGroupForm } from "./group-view.js";
+import { appointments, getGroup, GROUP_TITLE } from "./groups.js";
 import { routeLink } from "./router.js";
 import type { Studio } from "./store.js";
 import { emptyBox, pageHead } from "./ui.js";
@@ -42,7 +44,7 @@ export function renderAgenda(studio: Studio, rerender: () => void): HTMLElement 
     h("button", { class: "btn btn-quiet", "aria-label": "Settimana successiva", onclick: () => { offset += 1; rerender(); } }, icon("avanti", 16)),
   );
 
-  const head = pageHead("Agenda", label, h("button", { class: "btn btn-primary", onclick: () => openQuickMeeting(studio) }, icon("piu", 18), h("span", null, "Nuovo incontro")));
+  const head = pageHead("Agenda", label, h("div", { class: "row row-wrap" }, people.size > 1 ? h("button", { class: "btn btn-quiet", onclick: () => openGroupForm(studio) }, icon("persone", 18), h("span", null, "Di gruppo")) : null, h("button", { class: "btn btn-primary", onclick: () => openQuickMeeting(studio) }, icon("piu", 18), h("span", null, "Nuovo incontro"))));
 
   if (people.size === 0) {
     return h("section", { class: "page" }, head, emptyBox("Nessuna persona.", "Aggiungi prima una persona: poi potrai fissare gli incontri.", routeLink({ view: "persone" }, { class: "btn btn-primary" }, "Vai alle persone")));
@@ -50,7 +52,7 @@ export function renderAgenda(studio: Studio, rerender: () => void): HTMLElement 
 
   const dayBlocks = days.map((d) => {
     const key = ymd(d);
-    const mine = meetings.filter((m) => m.value.at.startsWith(key)).sort((a, b) => (a.value.at < b.value.at ? -1 : 1));
+    const mine = appointments(meetings.filter((m) => m.value.at.startsWith(key))).sort((a, b) => (a.value.at < b.value.at ? -1 : 1));
     const ghosts: { person: Entity<Person>; at: string }[] = [];
     for (const p of people.values()) {
       for (const s of normalizePerson(p.value).usualSlots) {
@@ -74,7 +76,7 @@ export function renderAgenda(studio: Studio, rerender: () => void): HTMLElement 
             "ul",
             { class: "plain-list" },
             ...mine.map((m) =>
-              h("li", null, routeLink({ view: "persona", id: m.value.personId }, { class: "day-link" }, h("strong", null, m.value.at.slice(11)), " ", people.get(m.value.personId)!.value.name), new Date(m.value.at).getTime() > now.getTime() ? h("span", { class: "chip chip-planned" }, "In programma") : null),
+              h("li", null, m.value.groupId ? groupLink(studio, m.value.groupId, m.value) : routeLink({ view: "persona", id: m.value.personId }, { class: "day-link" }, h("strong", null, m.value.at.slice(11)), " ", people.get(m.value.personId)!.value.name), new Date(m.value.at).getTime() > now.getTime() ? h("span", { class: "chip chip-planned" }, "In programma") : null),
             ),
             ...ghosts.map((g) =>
               h(
@@ -90,6 +92,11 @@ export function renderAgenda(studio: Studio, rerender: () => void): HTMLElement 
   });
 
   return h("section", { class: "page" }, head, nav, h("div", { class: "week" }, ...dayBlocks));
+}
+
+function groupLink(studio: Studio, groupId: string, m: Meeting): HTMLElement {
+  const n = getGroup(studio, groupId)?.members.length ?? 0;
+  return h("button", { class: "day-link day-group", onclick: () => openGroupForm(studio, groupId) }, h("strong", null, m.at.slice(11)), " ", m.groupTitle || GROUP_TITLE, h("span", { class: "small muted" }, ` · ${n} ${n === 1 ? "persona" : "persone"}`));
 }
 
 async function fix(studio: Studio, personId: string, at: string) {

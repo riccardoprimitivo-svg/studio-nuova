@@ -24,6 +24,8 @@ import {
   saveMeeting,
   updatePerson,
 } from "./people.js";
+import { openGroupForm } from "./group-view.js";
+import { GROUP_TITLE } from "./groups.js";
 import { materialsCard, noticesCard, shareCard, slotsCard, workCard } from "./persona-extra.js";
 import { navigate, routeLink } from "./router.js";
 import type { Sharing } from "./sharing.js";
@@ -258,6 +260,8 @@ function meetingRow(studio: Studio, m: Entity<Meeting>, now: Date): HTMLElement 
         h("span", { class: "meeting-date" }, dayTime(m.value.at)),
         h("span", { class: future ? "chip chip-planned" : m.value.attendance === "absent_unpaid" ? "chip chip-warn" : "chip" }, future ? "In programma" : ATTENDANCE_LABEL[m.value.attendance]),
       ),
+      m.value.groupId ? h("span", { class: "meeting-note" }, icon("persone", 14), h("span", null, m.value.groupTitle || GROUP_TITLE)) : null,
+      m.value.groupReport ? h("span", { class: "meeting-note" }, icon("condiviso", 14), h("span", null, m.value.groupReport)) : null,
       m.value.sharedReport ? h("span", { class: "meeting-note" }, icon("condiviso", 14), h("span", null, m.value.sharedReport)) : null,
       m.value.privateNote ? h("span", { class: "meeting-note private" }, icon("lucchetto", 14), h("span", null, m.value.privateNote)) : null,
     ),
@@ -361,10 +365,13 @@ function openMeetingForm(studio: Studio, personId: string, existing?: Entity<Mee
   at.addEventListener("input", syncHint);
   syncHint();
 
+  const groupId = v?.groupId;
   const body: Node[] = [
-    h("label", { class: "field" }, h("span", { class: "field-label" }, "Data e ora"), at, hint),
+    groupId
+      ? h("div", { class: "group-box" }, h("p", null, h("strong", null, v!.groupTitle || GROUP_TITLE), ` · ${dayTime(v!.at)}`), h("p", { class: "small muted" }, "Data, partecipanti e testi comuni si cambiano dal gruppo. Qui sotto c'è solo ciò che riguarda questa persona."), h("button", { type: "button", class: "btn btn-quiet btn-sm", onclick: () => { sheet.close(); openGroupForm(studio, groupId); } }, "Apri il gruppo"))
+      : h("label", { class: "field" }, h("span", { class: "field-label" }, "Data e ora"), at, hint),
     field("Presenza", attendance),
-    structure?.value.mode === "per_hour" ? field("Durata (minuti)", minutes, "Il compenso della struttura è a ora.") : h("span"),
+    structure?.value.mode === "per_hour" && !groupId ? field("Durata (minuti)", minutes, "Il compenso della struttura è a ora.") : h("span"),
     pkgs.length ? field("Percorso", pkg) : h("span"),
     field("Nota privata", privateNote, "Solo per te. Non si vede mai nel portale."),
     field("Resoconto per la persona", shared, "Si vede nel suo portale. Puoi lasciarlo vuoto."),
@@ -397,10 +404,10 @@ function openMeetingForm(studio: Studio, personId: string, existing?: Entity<Mee
         class: "btn btn-danger-quiet btn-sm",
         onclick: async () => {
           openSheet({
-            title: "Eliminare questo incontro?",
+            title: groupId ? "Togliere la persona dal gruppo?" : "Eliminare questo incontro?",
             danger: true,
-            submitLabel: "Elimina",
-            body: [h("p", null, "Non si può annullare.")],
+            submitLabel: groupId ? "Togli" : "Elimina",
+            body: [h("p", null, groupId ? "Per gli altri l'incontro resta. Presenza e note di questa persona si cancellano e non si può annullare." : "Non si può annullare.")],
             onSubmit: async () => {
               await deleteMeeting(studio, existing.id);
               sheet.close();
@@ -408,7 +415,7 @@ function openMeetingForm(studio: Studio, personId: string, existing?: Entity<Mee
           });
         },
       },
-      "Elimina incontro",
+      groupId ? "Togli dal gruppo" : "Elimina incontro",
     );
     (body[body.length - 1] as HTMLElement).after(del);
   }

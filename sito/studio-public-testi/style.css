@@ -1,0 +1,12 @@
+/*
+Theme Name: Studio. Public, testi aggiornati
+Author: Opificio Vocale — Riccardo Primitivo Fiorucci
+Description: Testi del sito allineati alla nuova app. La grafica è quella del tema Studio. Public, che deve restare installato.
+Template: studio-public
+Version: 1.0.2
+Requires at least: 6.0
+Requires PHP: 7.4
+License: GNU General Public License v2 or later
+Text Domain: studio-public-testi
+*/
+@import url("../studio-public/style.css");

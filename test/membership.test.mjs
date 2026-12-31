@@ -117,7 +117,7 @@ test("testi di accesso: prova lontana, in scadenza, tolleranza, scaduto, sospeso
   const soon = accessNote({ status: "active", plan: "tester", validUntil: until(5), operator: false }, NOW);
   assert.equal(soon.banner, true);
   assert.match(soon.text, /leggere e scaricare/);
-  assert.match(soon.text, /studio@opificiovocale\.it/);
+  assert.match(soon.text, /studio@vocestudio\.it/);
 
   const g = accessNote({ status: "grace", plan: "tester", validUntil: until(-3), graceUntil: grace(-3), operator: false }, NOW);
   assert.equal(g.tone, "late");

@@ -72,8 +72,18 @@ function accountFooter(): Node {
 }
 
 /** Se si arriva da un link email (conferma o recupero), lo gestisce e toglie i token dall'indirizzo. */
-async function fromEmailLink(): Promise<"recovery" | "in" | string | null> {
+async function fromEmailLink(): Promise<"recovery" | "signup" | "in" | string | null> {
   if (!auth || !location.hash.includes("=")) return null;
+  const mail = Auth.readMailLink(location.hash);
+  if (mail) {
+    history.replaceState(null, "", location.pathname + location.search);
+    try {
+      await auth.openMailLink(mail);
+      return mail.type;
+    } catch (e) {
+      return e instanceof Error ? e.message : "Il link non è valido.";
+    }
+  }
   const t = Auth.readHash(location.hash);
   if (!t.accessToken && !t.error) return null;
   history.replaceState(null, "", location.pathname + location.search);
@@ -89,8 +99,8 @@ async function fromEmailLink(): Promise<"recovery" | "in" | string | null> {
 
 async function begin() {
   const r = await fromEmailLink();
-  if (r === "recovery" && auth) {
-    showNewPassword(app, auth, () => start());
+  if ((r === "recovery" || r === "signup") && auth) {
+    showNewPassword(app, auth, () => start(), r === "signup");
     return;
   }
   if (typeof r === "string" && r !== "in" && auth) {

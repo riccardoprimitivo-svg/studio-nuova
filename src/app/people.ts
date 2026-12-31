@@ -160,6 +160,12 @@ export async function saveMeeting(
 ): Promise<Entity<Meeting>> {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.at)) throw new StudioError("Data o ora non valide.");
   // Nessun testo obbligatorio: si salva anche con le note vuote.
+  const prev = id ? studio.get<Meeting>(id)?.value : undefined;
+  if (prev?.groupId) {
+    // Data, durata e dati comuni di un gruppo si cambiano solo dal gruppo (groups.ts).
+    const { attendance, privateNote, sharedReport, packageId } = input;
+    return studio.save<Meeting>("meeting", { ...prev, attendance, privateNote, sharedReport, packageId }, id);
+  }
   return studio.save<Meeting>(
     "meeting",
     {

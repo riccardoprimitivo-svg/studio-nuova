@@ -4,7 +4,7 @@ import { h } from "./dom.js";
 import { DECLARATIONS, documents, type DocKey, type LegalSection } from "./legal.js";
 
 /** Finestra di sola lettura. Si chiude con il pulsante, con Esc o toccando fuori. */
-export function openReader(title: string, sections: LegalSection[], intro?: string): void {
+export function openReader(title: string, sections: LegalSection[], intro?: string, page?: string): void {
   const dlg = h("dialog", { class: "sheet reader", "aria-label": title });
   const close = () => dlg.open && dlg.close();
   dlg.append(
@@ -15,7 +15,7 @@ export function openReader(title: string, sections: LegalSection[], intro?: stri
       intro ? h("p", { class: "lead" }, intro) : null,
       ...sections.flatMap((s) => [h("h3", null, s.title), ...s.paragraphs.map((p) => h("p", null, p))]),
     ),
-    h("div", { class: "sheet-actions" }, h("button", { type: "button", class: "btn btn-primary", onclick: close }, "Chiudi")),
+    h("div", { class: "sheet-actions" }, page ? h("a", { class: "btn btn-quiet", href: page, target: "_blank", rel: "noopener" }, "Apri per stampare o salvare") : null, h("button", { type: "button", class: "btn btn-primary", onclick: close }, "Chiudi")),
   );
   dlg.addEventListener("close", () => dlg.remove());
   dlg.addEventListener("click", (e) => {
@@ -27,7 +27,7 @@ export function openReader(title: string, sections: LegalSection[], intro?: stri
 
 export function openDocument(key: DocKey): void {
   const doc = documents().find((d) => d.key === key);
-  if (doc) openReader(doc.title, doc.sections, `Versione del ${doc.version.split("-").reverse().join("/")}. ${doc.summary}`);
+  if (doc) openReader(doc.title, doc.sections, `Versione del ${doc.version.split("-").reverse().join("/")}. ${doc.summary}`, `testi.html#${doc.key}`);
 }
 
 export interface AcceptanceBox {
@@ -44,7 +44,7 @@ export function acceptanceBox(onChange: (ok: boolean) => void, only?: DocKey[]):
     cb.addEventListener("change", () => onChange(ok()));
     return { cb, row: h("label", { class: "check" }, cb, h("span", null, label)) };
   };
-  const read = mk("acc-read", "Ho letto e accetto questi testi.");
+  const read = mk("acc-read", "Accetto le condizioni d'uso e l'accordo sul trattamento dei dati, e ho letto l'informativa sulla privacy.");
   const adults = mk("acc-adults", DECLARATIONS.adultsOnly);
   const health = mk("acc-health", DECLARATIONS.noHealthData);
   const ok = () => read.cb.checked && adults.cb.checked && health.cb.checked;

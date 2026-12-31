@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Studio, MemoryBackend } from "../dist/app/store.js";
-import { VERSIONS, currentAcceptance, needsAcceptance, changedDocuments, documents, personNotice, placeholdersLeft } from "../dist/app/legal.js";
+import { VERSIONS, currentAcceptance, needsAcceptance, changedDocuments, documents, personNotice, placeholdersLeft, SUPPLIERS } from "../dist/app/legal.js";
 
 const PASS = "una frase lunga e segreta";
 const FAST = 1000;
@@ -98,4 +98,15 @@ test("cancellazione totale: niente archivio, niente record", async () => {
   assert.equal(await Studio.exists(b), false);
   assert.equal((await b.list()).length, 0);
   assert.equal(studio.list("person").length, 0);
+});
+
+test("condizioni e accordo dicono durata, disdetta, rimborsi e fornitori", () => {
+  const [terms, privacy, dpa] = documents().map((d) => JSON.stringify(d));
+  assert.doesNotMatch(terms, /€/); // il prezzo non è pubblico
+  for (const w of [/12 mesi/, /Non si rinnova da solo/, /disdire/, /14 giorni/, /rimborso/]) assert.match(terms, w);
+  assert.ok(SUPPLIERS.length >= 3);
+  for (const p of SUPPLIERS) {
+    assert.ok(dpa.includes(p.name) && dpa.includes(p.safeguards), p.name);
+    assert.ok(privacy.includes(p.name), p.name);
+  }
 });

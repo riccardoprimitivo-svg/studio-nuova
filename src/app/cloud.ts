@@ -123,16 +123,24 @@ export class Auth {
     this.keep(this.fromTokenResponse(r.data));
   }
 
-  /** Restituisce "confirm" se prima di entrare va confermata l'email. */
-  async signUp(email: string, password: string): Promise<"in" | "confirm"> {
-    const r = await this.post("/auth/v1/signup", { email: email.trim(), password });
+  /** Manda l'email di conferma. La password si sceglie dopo, aprendo il link: qui non serve. */
+  async signUp(email: string): Promise<void> {
+    const r = await this.post("/functions/v1/account", { action: "signup", email: email.trim() });
     if (!r.ok) throw this.explain(r);
-    if (r.data?.access_token) {
-      this.keep(this.fromTokenResponse(r.data));
-      return "in";
-    }
-    // Con la conferma attiva, un'email già registrata risponde come una nuova: non si può distinguere.
-    return "confirm";
+  }
+
+  /** Legge il link delle nostre email: #conferma=signup.TOKEN oppure #conferma=recovery.TOKEN. */
+  static readMailLink(hash: string): { type: "signup" | "recovery"; token: string } | null {
+    const m = /^#conferma=(signup|recovery)\.([A-Za-z0-9_%-]+)$/.exec(hash);
+    return m ? { type: m[1] as "signup" | "recovery", token: decodeURIComponent(m[2]!) } : null;
+  }
+
+  /** Entra con il codice monouso del link. */
+  async openMailLink(link: { type: "signup" | "recovery"; token: string }): Promise<void> {
+    const r = await this.post("/auth/v1/verify", { type: link.type, token_hash: link.token });
+    if (r.status === 429) throw this.explain(r);
+    if (!r.ok || !r.data?.access_token) throw new CloudError("credentials", "Il link è scaduto o è già stato usato. Chiedine uno nuovo.");
+    this.keep(this.fromTokenResponse(r.data));
   }
 
   /** Legge ciò che Supabase aggiunge all'indirizzo quando si apre il link di un'email (conferma, recupero). */
@@ -161,8 +169,8 @@ export class Auth {
 
   /** Risponde sempre allo stesso modo: non rivela se l'email è registrata. */
   async requestReset(email: string): Promise<void> {
-    const r = await this.post("/auth/v1/recover", { email: email.trim() });
-    if (!r.ok && r.status === 429) throw this.explain(r);
+    const r = await this.post("/functions/v1/account", { action: "recover", email: email.trim() });
+    if (!r.ok) throw this.explain(r);
   }
 
   async changePassword(newPassword: string): Promise<void> {

@@ -155,6 +155,15 @@ export interface Meeting {
   sharedReport: string;
   /** Durata in minuti; se manca vale quella abituale della struttura (o 60). */
   minutes?: number;
+  /** Incontro di gruppo: gli incontri dei partecipanti hanno lo stesso valore (vedi groups.ts). */
+  groupId?: string;
+  groupTitle?: string;
+  /** Nota sul gruppo: resta solo a chi insegna. */
+  groupNote?: string;
+  /** Resoconto uguale per tutto il gruppo: si vede nel portale di ogni partecipante. */
+  groupReport?: string;
+  /** Quota a testa. Se manca valgono il percorso o la tariffa della persona. */
+  fee?: number;
 }
 
 export interface Entity<T> {

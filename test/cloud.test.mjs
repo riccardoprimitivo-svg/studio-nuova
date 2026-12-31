@@ -29,9 +29,12 @@ function fake() {
       }
       return reply(200, { access_token: "A2", refresh_token: "R2", expires_in: 3600, user: { id: UID, email: "a@b.it" } });
     }
-    if (u.pathname === "/auth/v1/signup") return reply(200, { id: UID, email: body.email });
+    if (u.pathname === "/functions/v1/account") return body.email === "troppe@b.it" ? reply(429, { error_code: "over_email_send_rate_limit" }) : reply(200, { sent: true });
+    if (u.pathname === "/auth/v1/verify") {
+      if (body.token_hash !== "buono") return reply(403, { error_code: "otp_expired" });
+      return reply(200, { access_token: "A1", refresh_token: "R1", expires_in: 3600, user: { id: UID, email: "a@b.it" } });
+    }
     if (u.pathname === "/auth/v1/logout") return reply(204, {});
-    if (u.pathname === "/auth/v1/recover") return reply(200, {});
     if (u.pathname === "/auth/v1/user") {
       if (!init.headers.authorization?.startsWith("Bearer L")) return reply(401, {});
       if (init.method === "PUT") return reply(body.password === "uguale-alla-vecchia" ? 422 : body.password.length < 10 ? 422 : 200, body.password === "uguale-alla-vecchia" ? { error_code: "same_password" } : body.password.length < 10 ? { error_code: "weak_password" } : { id: UID, email: "a@b.it" });
@@ -107,8 +110,24 @@ test("il token si rinnova quando sta per scadere", async () => {
 });
 
 test("iscrizione con conferma via email", async () => {
+  const { fetchFn, calls } = fake();
+  const auth = new Auth(cfg, fetchFn);
+  await auth.signUp(" a@b.it ");
+  assert.equal(auth.signedIn, false, "prima si apre il link");
+  assert.deepEqual(calls.at(-1).body, { action: "signup", email: "a@b.it" });
+  await assert.rejects(() => auth.signUp("troppe@b.it"), (e) => e.code === "rate");
+  const link = Auth.readMailLink("#conferma=signup.buono");
+  assert.deepEqual(link, { type: "signup", token: "buono" });
+  await auth.openMailLink(link);
+  assert.equal(auth.userId, UID);
+});
+
+test("link dell'email scaduto o malformato", async () => {
   const { fetchFn } = fake();
-  assert.equal(await new Auth(cfg, fetchFn).signUp("a@b.it", "password-lunga"), "confirm");
+  const auth = new Auth(cfg, fetchFn);
+  await assert.rejects(() => auth.openMailLink({ type: "recovery", token: "vecchio" }), (e) => e instanceof CloudError && /scaduto/.test(e.message));
+  assert.equal(auth.signedIn, false);
+  for (const h of ["", "#invito=ABCD", "#conferma=altro.x", "#conferma=signup."]) assert.equal(Auth.readMailLink(h), null);
 });
 
 test("senza account non si apre l'archivio", async () => {
@@ -172,7 +191,7 @@ test("password dimenticata: la richiesta non rivela nulla; la nuova password va 
   const { fetchFn, calls } = fake();
   const auth = new Auth(cfg, fetchFn);
   await auth.requestReset("qualcuno@esempio.it");
-  assert.ok(calls.some((c) => c.path === "/auth/v1/recover"));
+  assert.ok(calls.some((c) => c.path === "/functions/v1/account" && c.body.action === "recover"));
   await auth.adopt({ accessToken: "Lx", refreshToken: "Ry" });
   await assert.rejects(() => auth.changePassword("corta"), (e) => e.code === "weak");
   await auth.changePassword("una-password-lunga");

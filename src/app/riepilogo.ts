@@ -1,7 +1,9 @@
 // Riepilogo: cosa c'è oggi, cosa c'è da fissare, cosa c'è da incassare.
 
 import { euro, summary } from "./admin.js";
-import { dayTime, h } from "./dom.js";
+import { dayTime, h, icon } from "./dom.js";
+import { openGroupForm } from "./group-view.js";
+import { appointments, getGroup, GROUP_TITLE } from "./groups.js";
 import { initials, type Entity, type Meeting, type Person } from "./model.js";
 import { activePackage, nextMeeting } from "./people.js";
 import { routeLink } from "./router.js";
@@ -17,10 +19,10 @@ export function renderSummary(studio: Studio): HTMLElement {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   const people = new Map(studio.list<Person>("person").map((p) => [p.id, p] as const));
-  const upcoming = studio
+  const upcoming = appointments(studio
     .list<Meeting>("meeting")
     .filter((m) => new Date(m.value.at).getTime() >= start.getTime() && new Date(m.value.at).getTime() <= t + 7 * DAY && people.has(m.value.personId))
-    .sort((a, b) => (a.value.at < b.value.at ? -1 : 1));
+    .sort((a, b) => (a.value.at < b.value.at ? -1 : 1)));
   const today = upcoming.filter((m) => new Date(m.value.at).getTime() < start.getTime() + DAY);
   const sum = summary(getBook(studio), now);
 
@@ -32,6 +34,11 @@ export function renderSummary(studio: Studio): HTMLElement {
 
   const who = (m: Entity<Meeting>) => people.get(m.value.personId)!;
 
+  const groupRow = (m: Entity<Meeting>, groupId: string) => {
+    const names = getGroup(studio, groupId)?.members.map((x) => x.person.value.name) ?? [];
+    return h("button", { class: "item click person-row item-button", onclick: () => openGroupForm(studio, groupId) }, h("span", { class: "avatar", "aria-hidden": "true" }, icon("persone", 18)), h("span", { class: "person-main" }, h("span", { class: "person-name" }, m.value.groupTitle || GROUP_TITLE), h("span", { class: "person-sub" }, `${dayTime(m.value.at)} · ${names.length} ${names.length === 1 ? "persona" : "persone"}`)));
+  };
+
   const nextCard = h(
     "div",
     { class: "card" },
@@ -41,7 +48,7 @@ export function renderSummary(studio: Studio): HTMLElement {
           "ul",
           { class: "people-lite" },
           ...upcoming.slice(0, 8).map((m) =>
-            h("li", null, routeLink({ view: "persona", id: m.value.personId }, { class: "item click person-row" }, h("span", { class: "avatar" }, initials(who(m).value.name)), h("span", { class: "person-main" }, h("span", { class: "person-name" }, who(m).value.name), h("span", { class: "person-sub" }, dayTime(m.value.at))))),
+            h("li", null, m.value.groupId ? groupRow(m, m.value.groupId) : routeLink({ view: "persona", id: m.value.personId }, { class: "item click person-row" }, h("span", { class: "avatar" }, initials(who(m).value.name)), h("span", { class: "person-main" }, h("span", { class: "person-name" }, who(m).value.name), h("span", { class: "person-sub" }, dayTime(m.value.at))))),
           ),
         )
       : h("p", { class: "muted" }, "Nessun incontro in programma."),

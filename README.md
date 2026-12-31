@@ -15,6 +15,9 @@ lavora solo nel browser.
 - `supabase/migrations/` — **unica fonte** dello schema, nell'ordine in cui è stato applicato online.
   Ogni modifica al database è una nuova migrazione, applicata online con lo stesso nome.
 - `supabase/functions/portal/` — funzione del portale della persona (codici via email, pacchetti cifrati).
+- `supabase/functions/account/` — email di iscrizione e di nuova password (link monouso, spedite con Brevo).
+- `sito/studio-public-testi/` — tema figlio di vocestudio.it: cambia solo testi e link, la grafica resta nel tema `studio-public`.
+- `src/app/legal.ts` — condizioni, privacy e accordo sui dati; `build-static` ne genera anche la pagina pubblica `testi.html`.
 - `supabase/una-tantum/` — script da eseguire a mano una volta sola (non sono migrazioni).
 - `db/` — test di sicurezza del database. `test/` — test dell'app. `web/` — pagine e stili.
 
@@ -27,6 +30,11 @@ lavora solo nel browser.
   ma non modificabile; il portale delle persone continua a mostrare l'ultimo pacchetto pubblicato.
 - Chi gestisce vede solo email, piano, scadenze, ultimo accesso e il numero di elementi salvati: mai contenuti.
 
+## Incontri di gruppo
+- `src/app/groups.ts`: un incontro per ogni partecipante, uniti da `groupId`. Presenze, percorsi e portale seguono le regole dei singoli incontri.
+- Dentro una struttura il gruppo è pagato una volta sola; le persone private pagano ognuna la propria parte (percorso, tariffa o quota a testa).
+- Nel portale non compaiono né il nome del gruppo né gli altri partecipanti.
+
 ## Due dispositivi insieme
 - Ogni record ha una versione (`rev`), gestita dal database. Si scrive solo partendo dalla versione attuale.
 - Se un altro dispositivo ha salvato prima, `merge.ts` unisce le due modifiche campo per campo. Se hanno cambiato lo stesso campo
@@ -35,7 +43,7 @@ lavora solo nel browser.
 - Chi elimina vince su chi modifica: una scheda eliminata non ricompare.
 
 ## Come si prova
-    tsc -p . && node --test "test/*.test.mjs"   # 96 test: cifratura, regole, account, iscrizioni, portale
+    tsc -p . && node --test "test/*.test.mjs"   # 106 test: cifratura, regole, account, iscrizioni, portale
     bash db/run-rls-test.sh                      # isolamento tra professionisti, inviti, scadenze, console operatore
 
 Il test del database gira su un Postgres temporaneo con uno schema `auth` simulato, non su Supabase vero.

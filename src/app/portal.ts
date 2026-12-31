@@ -2,7 +2,7 @@
 //
 // Qui si decide cosa esce dall'archivio di chi insegna. Regola unica: ci va solo ciò che serve
 // alla persona, scritto in modo che lei lo possa leggere. Le note private, le informazioni
-// "da ricordare", le tariffe, i pagamenti e i recapiti della persona NON entrano mai.
+// "da ricordare", il nome del gruppo e gli altri partecipanti, le tariffe, i pagamenti e i recapiti della persona NON entrano mai.
 
 import { ATTENDANCE_LABEL, normalizePerson, packageProgress, type Attendance, type Meeting, type Package, type Person } from "./model.js";
 import { Studio } from "./store.js";
@@ -54,7 +54,7 @@ export function buildPackage(studio: Studio, personId: string, now: Date): Porta
     .map((m) => ({
       at: m.value.at,
       attendance: m.value.attendance === "none" ? "" : ATTENDANCE_LABEL[m.value.attendance as Attendance],
-      report: m.value.sharedReport.trim(),
+      report: [m.value.groupReport ?? "", m.value.sharedReport].map((r) => r.trim()).filter(Boolean).join("\n\n"),
     }));
 
   return {
