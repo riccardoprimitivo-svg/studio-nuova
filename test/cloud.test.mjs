@@ -120,6 +120,11 @@ test("iscrizione con conferma via email", async () => {
   assert.deepEqual(link, { type: "signup", token: "buono" });
   await auth.openMailLink(link);
   assert.equal(auth.userId, UID);
+  assert.equal(auth.awaitingPassword, "signup", "se la pagina si chiude, la password va ancora scelta");
+  await assert.rejects(() => auth.openMailLink({ type: "signup", token: "vecchio" }));
+  assert.equal(auth.awaitingPassword, "signup", "riaprire il link già usato non fa perdere il passo");
+  await auth.signOut();
+  assert.equal(auth.awaitingPassword, null);
 });
 
 test("link dell'email scaduto o malformato", async () => {

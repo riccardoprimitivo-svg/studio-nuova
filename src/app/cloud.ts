@@ -72,6 +72,11 @@ export class Auth {
   get signedIn(): boolean {
     return this.session !== null;
   }
+  /** Il link dell'email ha già aperto l'account su questo browser, ma la password non è ancora stata scelta. */
+  get awaitingPassword(): "signup" | "recovery" | null {
+    const [type, id] = (this.read("password-da-scegliere") ?? "").split(":");
+    return this.session && id === this.session.userId && (type === "signup" || type === "recovery") ? type : null;
+  }
   get publishableKey(): string {
     return this.cfg.publishableKey;
   }
@@ -121,6 +126,7 @@ export class Auth {
     const r = await this.post("/auth/v1/token?grant_type=password", { email: email.trim(), password });
     if (!r.ok) throw this.explain(r);
     this.keep(this.fromTokenResponse(r.data));
+    this.write("password-da-scegliere", null);
   }
 
   /** Manda l'email di conferma. La password si sceglie dopo, aprendo il link: qui non serve. */
@@ -140,7 +146,9 @@ export class Auth {
     const r = await this.post("/auth/v1/verify", { type: link.type, token_hash: link.token });
     if (r.status === 429) throw this.explain(r);
     if (!r.ok || !r.data?.access_token) throw new CloudError("credentials", "Il link è scaduto o è già stato usato. Chiedine uno nuovo.");
-    this.keep(this.fromTokenResponse(r.data));
+    const s = this.fromTokenResponse(r.data);
+    this.keep(s);
+    this.write("password-da-scegliere", `${link.type}:${s.userId}`);
   }
 
   /** Legge ciò che Supabase aggiunge all'indirizzo quando si apre il link di un'email (conferma, recupero). */
@@ -178,14 +186,15 @@ export class Auth {
     if (!token) throw new CloudError("denied", "La sessione è scaduta: accedi di nuovo.");
     const r = await this.post("/auth/v1/user", { password: newPassword }, token, "PUT");
     // Se la nuova password è uguale alla vecchia il risultato voluto c'è già: si prosegue.
-    if (!r.ok && String(r.data?.error_code ?? r.data?.code ?? "") === "same_password") return;
-    if (!r.ok) throw this.explain(r);
+    if (!r.ok && String(r.data?.error_code ?? r.data?.code ?? "") !== "same_password") throw this.explain(r);
+    this.write("password-da-scegliere", null);
   }
 
   async signOut(): Promise<void> {
     const token = this.session?.accessToken;
     this.session = null;
     this.write("session", null);
+    this.write("password-da-scegliere", null);
     if (token) await this.post("/auth/v1/logout", {}, token).catch(() => {});
   }
 

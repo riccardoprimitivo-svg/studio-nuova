@@ -1,8 +1,8 @@
 // Punto d'ingresso: schermata di apertura, poi guscio dell'app (barra, menu, percorsi).
 
-import { showAccount, showNewPassword } from "./account-view.js";
+import { showAccount, showNewPassword, showReset } from "./account-view.js";
 import { renderAdmin } from "./amministrazione.js";
-import { Auth, cloudConfig, SupabaseBackend } from "./cloud.js";
+import { Auth, cloudConfig, CloudError, SupabaseBackend } from "./cloud.js";
 import { renderAgenda } from "./agenda.js";
 import { accessBanner, renderMembers, showAccessError, showJoin } from "./membership-view.js";
 import { forgetInvite, MembershipApi, readInviteFromHash, readOnlyStatus, recalledInvite, rememberInvite, type Mine } from "./membership.js";
@@ -72,7 +72,7 @@ function accountFooter(): Node {
 }
 
 /** Se si arriva da un link email (conferma o recupero), lo gestisce e toglie i token dall'indirizzo. */
-async function fromEmailLink(): Promise<"recovery" | "signup" | "in" | string | null> {
+async function fromEmailLink(): Promise<"recovery" | "signup" | "in" | "used" | string | null> {
   if (!auth || !location.hash.includes("=")) return null;
   const mail = Auth.readMailLink(location.hash);
   if (mail) {
@@ -81,6 +81,7 @@ async function fromEmailLink(): Promise<"recovery" | "signup" | "in" | string | 
       await auth.openMailLink(mail);
       return mail.type;
     } catch (e) {
+      if (e instanceof CloudError && e.code === "credentials") return "used";
       return e instanceof Error ? e.message : "Il link non è valido.";
     }
   }
@@ -103,6 +104,12 @@ async function begin() {
     showNewPassword(app, auth, () => start(), r === "signup");
     return;
   }
+  if (r === "used" && auth) {
+    // Link aperto due volte: se su questo browser l'account è già aperto si riprende da dove si era.
+    if (auth.awaitingPassword) start();
+    else showReset(app, auth, () => start(), "Questo link è scaduto o è già stato usato. Scrivi qui la tua email e te ne mando uno nuovo.");
+    return;
+  }
   if (typeof r === "string" && r !== "in" && auth) {
     showAccount(app, auth, () => start(), "in", r);
     return;
@@ -119,6 +126,11 @@ function start() {
   if (auth && cfg) {
     if (!auth.signedIn) {
       showAccount(app, auth, () => start(), recalledInvite() ? "new" : "in", undefined, !!recalledInvite());
+      return;
+    }
+    const pending = auth.awaitingPassword;
+    if (pending) {
+      showNewPassword(app, auth, () => start(), pending === "signup");
       return;
     }
     backend = new SupabaseBackend(auth);
@@ -310,5 +322,10 @@ function keepFresh(studio: Studio): () => void {
     clearInterval(timer);
   };
 }
+
+// Un link incollato in una scheda dove Studio. è già aperto cambia solo la parte dopo il #: il browser non ricarica da solo.
+window.addEventListener("hashchange", () => {
+  if (Auth.readMailLink(location.hash) || readInviteFromHash(location.hash)) location.reload();
+});
 
 void begin();

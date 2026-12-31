@@ -109,7 +109,7 @@ export function showAccount(root: HTMLElement, auth: Auth, onIn: () => void, mod
   email.focus();
 }
 
-export function showReset(root: HTMLElement, auth: Auth, onIn: () => void): void {
+export function showReset(root: HTMLElement, auth: Auth, onIn: () => void, notice?: string): void {
   const email = h("input", { type: "email", id: "email", autocomplete: "email", required: true, inputmode: "email" });
   const err = h("p", { class: "form-error", role: "alert" });
   err.hidden = true;
@@ -142,6 +142,10 @@ export function showReset(root: HTMLElement, auth: Auth, onIn: () => void): void
     go,
     h("p", { class: "small" }, h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); showAccount(root, auth, onIn); } }, "Torna all'accesso")),
   );
+  if (notice) {
+    err.textContent = notice;
+    err.hidden = false;
+  }
   root.replaceChildren(frame(form));
   email.focus();
 }
