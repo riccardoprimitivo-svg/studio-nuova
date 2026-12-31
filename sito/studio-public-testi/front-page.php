@@ -22,7 +22,7 @@
  <a class="brand" href="https://vocestudio.it/" aria-label="Studio. — Pagina iniziale">Studio.</a>
  <nav class="nav" aria-label="Navigazione principale">
   <a href="#funzioni">Funzioni</a><a href="#area-allievo">Area personale</a><a href="#come-funziona">Come funziona</a><a href="#accesso">Accesso</a>
-  <a class="button" href="https://studio-nuova.vercel.app/" data-app-link>Accedi a Studio. <span aria-hidden="true">↗</span></a>
+  <a class="button" href="https://vocestudio.pages.dev/" data-app-link>Accedi a Studio. <span aria-hidden="true">↗</span></a>
  </nav>
 </header>
 <main>
@@ -135,7 +135,7 @@
    <details><summary>Come vengono gestite le persone minorenni?</summary><p>Per ora non si possono seguire persone minorenni con Studio.: servono tutele e verifiche dedicate.</p></details>
    <details><summary>STUDIO funziona su telefono e tablet?</summary><p>Sì, nel browser di telefono, tablet e computer. Su telefono la barra in basso porta a Riepilogo, Agenda e Persone; le altre sezioni sono nel menu <strong>Altro</strong>. Gli stessi dati si ritrovano su tutti i tuoi dispositivi.</p></details>
    <details><summary>Quali dati rimangono privati?</summary><p>Note private, informazioni da ricordare, compensi, pagamenti e dati delle altre persone. Schede, incontri e note sono cifrati con una passphrase che conosci solo tu: se perdi sia la passphrase sia il codice di recupero, nessuno può riaprirli. Se condividi una cartella Drive, controlla anche i suoi permessi.</p></details>
-   <details><summary>Quanto costa partecipare alla fase tester?</summary><p>La fase di prova è <strong>gratuita</strong> e non ti obbliga ad abbonarti. Alla fine non parte nessun pagamento. Durata, disdetta e rimborsi sono scritti nelle <a href="https://studio-nuova.vercel.app/testi#terms" style="text-decoration:underline;text-underline-offset:3px">condizioni d’uso</a>.</p></details>
+   <details><summary>Quanto costa partecipare alla fase tester?</summary><p>La fase di prova è <strong>gratuita</strong> e non ti obbliga ad abbonarti. Alla fine non parte nessun pagamento. Durata, disdetta e rimborsi sono scritti nelle <a href="https://vocestudio.pages.dev/testi#terms" style="text-decoration:underline;text-underline-offset:3px">condizioni d’uso</a>.</p></details>
    <details><summary>A chi chiedo aiuto?</summary><p>Scrivi a studio@vocestudio.it per qualsiasi dubbio, senza inviare dati personali delle persone che segui.</p></details>
   </div>
  </div>
@@ -146,7 +146,7 @@
   <div class="eyebrow">Accesso anticipato · Beta privata</div><h2>Vuoi dare più spazio al tuo insegnamento?</h2>
   <p>Studio. è già online per professionistə invitatə alla <strong>fase tester gratuita</strong>, senza obbligo di acquisto. Per provarlo serve un invito: scrivimi due righe su cosa insegni.</p>
   <div class="actions">
-   <a class="button" href="https://studio-nuova.vercel.app/" data-app-link>Hai già un invito? Accedi ↗</a>
+   <a class="button" href="https://vocestudio.pages.dev/" data-app-link>Hai già un invito? Accedi ↗</a>
    <a class="button ghost" href="mailto:studio@vocestudio.it?subject=Richiesta%20invito%20Studio.">Richiedi un invito ↗</a>
   </div>
  </div>
@@ -161,10 +161,10 @@
   <div class="feature"><span class="number">02 · PERCORSI</span><h3>Svolti e rimanenti</h3><p>Per ogni percorso vedi quanti incontri sono stati svolti, quanti sono in programma e quanti restano da fissare o recuperare.</p></div>
   <div class="feature"><span class="number">03 · FASE TESTER</span><h3>Accesso su invito</h3><p>La fase tester è gratuita e riservata alle persone invitate.</p></div>
  </div>
- <div class="actions"><a class="button ghost" href="https://studio-nuova.vercel.app/testi">Leggi condizioni e privacy ↗</a></div>
+ <div class="actions"><a class="button ghost" href="https://vocestudio.pages.dev/testi">Leggi condizioni e privacy ↗</a></div>
 </div>
 </section>
 </main>
-<footer><div class="container foot"><a href="https://vocestudio.it/" class="brand">Studio.</a><p><a href="https://opificiovocale.it/" target="_blank" rel="noopener noreferrer">Opificio Vocale</a> · Riccardo Primitivo Fiorucci · P. IVA 03174380596 <a class="foot-origin-logo" href="https://opificiovocale.it/" target="_blank" rel="noopener noreferrer" aria-label="Opificio Vocale"><img src="<?php echo esc_url(get_template_directory_uri()); ?>/opificio-vocale-logo-small.png" width="70" height="23" alt="Logo Opificio Vocale" loading="lazy" decoding="async"></a></p><div class="foot-right"><a href="#area-allievo">Area personale</a><a href="https://studio-nuova.vercel.app/testi#terms">Condizioni</a><a href="https://studio-nuova.vercel.app/testi#privacy">Privacy e dati</a><a href="mailto:studio@vocestudio.it">Email</a><a href="https://www.instagram.com/opificiovocale/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="#title">Torna su ↑</a></div></div></footer>
+<footer><div class="container foot"><a href="https://vocestudio.it/" class="brand">Studio.</a><p><a href="https://opificiovocale.it/" target="_blank" rel="noopener noreferrer">Opificio Vocale</a> · Riccardo Primitivo Fiorucci · P. IVA 03174380596 <a class="foot-origin-logo" href="https://opificiovocale.it/" target="_blank" rel="noopener noreferrer" aria-label="Opificio Vocale"><img src="<?php echo esc_url(get_template_directory_uri()); ?>/opificio-vocale-logo-small.png" width="70" height="23" alt="Logo Opificio Vocale" loading="lazy" decoding="async"></a></p><div class="foot-right"><a href="#area-allievo">Area personale</a><a href="https://vocestudio.pages.dev/testi#terms">Condizioni</a><a href="https://vocestudio.pages.dev/testi#privacy">Privacy e dati</a><a href="mailto:studio@vocestudio.it">Email</a><a href="https://www.instagram.com/opificiovocale/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="#title">Torna su ↑</a></div></div></footer>
 <?php wp_footer(); ?>
 </body></html>

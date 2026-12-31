@@ -46,11 +46,11 @@ export const SUPPLIERS: Supplier[] = [
     safeguards: "accordo sul trattamento dei dati con le clausole contrattuali tipo della Commissione europea per ciò che esce dallo Spazio economico europeo",
   },
   {
-    name: "Vercel",
-    where: "Vercel Inc. (Stati Uniti)",
+    name: "Cloudflare",
+    where: "Cloudflare, Inc. (Stati Uniti), con server in molti Paesi, anche in Italia",
     does: "pubblica le pagine dell'app",
     sees: "dati tecnici del collegamento, come l'indirizzo IP. Non riceve né le email né i contenuti",
-    safeguards: "adesione al Data Privacy Framework tra Unione europea e Stati Uniti",
+    safeguards: "accordo sul trattamento dei dati compreso nel contratto; Data Privacy Framework tra Unione europea e Stati Uniti e clausole contrattuali tipo della Commissione europea",
   },
   {
     name: "Brevo",

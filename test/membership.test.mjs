@@ -88,8 +88,8 @@ test("se il database rifiuta la scrittura per scadenza, l'app lo dice invece di 
 });
 
 test("link d'invito: il codice sta dopo il # e si rilegge anche scritto male", () => {
-  const link = inviteLink("https://studio-nuova.vercel.app/", "AB12-CD34-EF56-0789");
-  assert.equal(link, "https://studio-nuova.vercel.app/#invito=AB12-CD34-EF56-0789");
+  const link = inviteLink("https://vocestudio.pages.dev/", "AB12-CD34-EF56-0789");
+  assert.equal(link, "https://vocestudio.pages.dev/#invito=AB12-CD34-EF56-0789");
   assert.equal(readInviteFromHash(new URL(link).hash), "AB12-CD34-EF56-0789");
   assert.equal(readInviteFromHash("#invito=ab12cd34ef560789"), "AB12-CD34-EF56-0789");
   assert.equal(readInviteFromHash("#invito=corto"), null);
@@ -152,7 +152,7 @@ test("fine giornata e giorni mancanti", () => {
 });
 
 test("il messaggio d'invito contiene il link, la scadenza e l'avviso che è personale", () => {
-  const m = inviteMessage("https://studio-nuova.vercel.app/#invito=AB12", "Marta", "tester", "2026-12-31T22:59:59Z");
+  const m = inviteMessage("https://vocestudio.pages.dev/#invito=AB12", "Marta", "tester", "2026-12-31T22:59:59Z");
   assert.match(m, /Ciao Marta/);
   assert.match(m, /#invito=AB12/);
   assert.match(m, /31 dicembre 2026/);

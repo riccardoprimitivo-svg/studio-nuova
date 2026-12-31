@@ -10,7 +10,7 @@ import postgres from "npm:postgres@3";
 const BREVO_KEY = Deno.env.get("BREVO_API_KEY") ?? "";
 const MAIL_FROM = Deno.env.get("MAIL_FROM") ?? "studio@vocestudio.it";
 const MAIL_NAME = Deno.env.get("MAIL_FROM_NAME") ?? "Studio.";
-const APP_URL = (Deno.env.get("APP_URL") ?? "https://studio-nuova.vercel.app").replace(/\/$/, "");
+const APP_URL = (Deno.env.get("APP_URL") ?? "https://vocestudio.pages.dev").replace(/\/$/, "");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const PER_EMAIL_HOUR = 4;

@@ -1,7 +1,7 @@
 # Studio. — la nuova app
 
 Gestionale per chi insegna: persone, incontri, percorsi, compensi. I dati di lavoro sono cifrati sul dispositivo
-e sul server arrivano solo blocchi illeggibili. Online su Vercel + Supabase; senza `web/config.js` compilato
+e sul server arrivano solo blocchi illeggibili. Online su Cloudflare Pages + Supabase; senza `web/config.js` compilato
 lavora solo nel browser.
 
 ## Come si apre in locale
